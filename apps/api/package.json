@@ -1,0 +1,16 @@
+{
+  "name": "@graff-wall/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": { "@cloudflare/workers-types": "^5.20261210.1" },
+  "dependencies": {
+    "@graff-wall/rules": "*",
+    "@graff-wall/serveur": "*",
+    "@graff-wall/shared": "*"
+  }
+}

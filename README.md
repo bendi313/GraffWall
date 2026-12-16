@@ -14,3 +14,13 @@ Un mur de street-art géant et partagé, où chacun peint à la bombe numérique
 - `npm install` : installe les outils (une fois)
 - `npm test` : lance les tests automatiques
 - `npm run typecheck` : vérifie le code TypeScript
+- `npm run test:e2e` : tests dans un navigateur (mode local et serveur Cloudflare simulé)
+
+Sous Windows, lancer les tests depuis un chemin qui commence par `C:` en majuscule (PowerShell) : avec `c:` en minuscule, Vitest charge deux fois son module et tous les tests échouent avec « reading 'config' ».
+
+## Raccourcis (double-clic)
+
+- `Lancer le mur.bat` : le mur sur la machine, en mode local (joueurs d'essai, horloge avançable)
+- `Lancer le bac a sable.bat` : la page d'essai du spray et des pochoirs
+- `Mettre en ligne.bat` : envoie le site et le serveur sur Cloudflare (adresse en .workers.dev)
+- `Changer le code alpha.bat` : change le code d'invitation de l'alpha

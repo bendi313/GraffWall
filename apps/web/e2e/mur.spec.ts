@@ -49,7 +49,7 @@ test("peindre, publier, protéger, voter, user", async ({ page }, info) => {
   await expect(page.locator("#message")).toContainText("Publié");
   await expect(page.locator("#carte")).toBeVisible();
   await expect(page.locator("#carte-texte")).toContainText("Protégé encore");
-  const graffs = await page.evaluate(() => (window as any).graffwall.serveur.graffsActifs(Date.now()).length);
+  const graffs = await page.evaluate(() => (window as any).graffwall.serveur.graffs().length);
   expect(graffs).toBe(1);
 
   // Le voisin repeint au même endroit : les cases protégées sont hachurées et bloquent la peinture.
@@ -106,7 +106,15 @@ test("fresque : ses propres graffs ne bloquent pas, image modèle locale", async
   await expect(page.locator("#message")).toContainText("Publié");
 
   // Le même joueur n'a aucune case protégée ; le voisin, si.
-  const verrous = (id: string) => page.evaluate((j) => (window as any).graffwall.serveur.cellulesVerrouillees(undefined, j).size, id);
+  const verrous = (id: string) =>
+    page.evaluate((j) => {
+      const s = (window as any).graffwall.serveur;
+      const avant = s.joueurId;
+      s.choisirJoueur(j);
+      const n = s.cellulesVerrouillees().size;
+      s.choisirJoueur(avant);
+      return n;
+    }, id);
   expect(await verrous("joueur-1")).toBe(0);
   expect(await verrous("joueur-2")).toBeGreaterThan(0);
 

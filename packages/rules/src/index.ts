@@ -6,3 +6,4 @@ export * from "./usure.js";
 export * from "./encre.js";
 export * from "./bombes.js";
 export * from "./moderation.js";
+export { MASQUES_POCHOIRS, COTE_MASQUE } from "./masques-pochoirs.js";

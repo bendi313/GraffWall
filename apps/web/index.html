@@ -31,7 +31,8 @@
       <details class="horloge">
         <summary id="horloge-texte">Horloge</summary>
         <div class="menu">
-          <p>Pour tester l'immunité et l'usure, fais avancer le temps du mur.</p>
+          <div id="outils-essai">
+          <p>Mode local (essais) : fais avancer le temps du mur pour voir l'immunité et l'usure.</p>
           <div class="groupe">
             <button data-avance="3600000">+1 h</button>
             <button data-avance="21600000">+6 h</button>
@@ -40,6 +41,7 @@
           <div class="groupe">
             <button id="heure-reelle">Revenir à l'heure réelle</button>
             <button id="vider-mur" class="danger">Vider le mur</button>
+          </div>
           </div>
           <p><a href="/bac-a-sable/">Bac à sable</a></p>
         </div>
@@ -56,6 +58,17 @@
     </div>
 
     <div id="message" hidden></div>
+
+    <dialog id="session">
+      <form id="form-session">
+        <h2>Bienvenue sur GraffWall</h2>
+        <p>Choisis ton pseudo d'artiste : il signera tes graffs.</p>
+        <label>Pseudo <input id="session-nom" minlength="2" maxlength="20" required autocomplete="nickname" /></label>
+        <label id="session-code-ligne">Code d'invitation <input id="session-code" autocomplete="off" /></label>
+        <p id="session-erreur" class="erreur"></p>
+        <button class="principal">Entrer sur le mur</button>
+      </form>
+    </dialog>
 
     <aside id="outils" hidden>
       <section>

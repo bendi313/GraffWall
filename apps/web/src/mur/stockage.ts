@@ -2,16 +2,19 @@
 // rechargement de la page.
 
 const NOM_BASE = "graffwall";
-const MAGASINS = ["graffs", "joueurs", "divers"] as const;
+const MAGASINS = ["graffs", "joueurs", "traces", "divers"] as const;
 export type Magasin = (typeof MAGASINS)[number];
 
 let base: Promise<IDBDatabase> | undefined;
 
 function ouvrir(): Promise<IDBDatabase> {
   base ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(NOM_BASE, 1);
-    req.onupgradeneeded = () => {
-      for (const m of MAGASINS) if (!req.result.objectStoreNames.contains(m)) req.result.createObjectStore(m);
+    const req = indexedDB.open(NOM_BASE, 2);
+    req.onupgradeneeded = (e) => {
+      const db = req.result;
+      // Version 2 (étape 4) : graffs et joueurs changent de forme, on repart de zéro (mode local seulement).
+      if (e.oldVersion < 2) for (const m of ["graffs", "joueurs"]) if (db.objectStoreNames.contains(m)) db.deleteObjectStore(m);
+      for (const m of MAGASINS) if (!db.objectStoreNames.contains(m)) db.createObjectStore(m);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

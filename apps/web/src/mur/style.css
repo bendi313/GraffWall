@@ -51,3 +51,9 @@ button.danger { border-color: #a3001b; color: #ff9e8a; }
 }
 #scene .modele { position: absolute; left: 0; top: 0; pointer-events: none; transform-origin: 0 0; max-width: none; }
 #outils input[type="file"] { width: 100%; font-size: 0.85rem; }
+#session { background: #1b1b1b; color: #eee; border: 1px solid #ff4fa3; border-radius: 14px; padding: 20px 22px; width: min(360px, calc(100vw - 24px)); }
+#session::backdrop { background: #000b; }
+#session h2 { margin: 0 0 8px; color: #ff4fa3; }
+#session label { display: block; margin: 12px 0 4px; font-size: 0.9rem; }
+#session input { display: block; width: 100%; margin-top: 4px; padding: 8px; font-size: 1rem; background: #111; color: #eee; border: 1px solid #444; border-radius: 8px; }
+#session .erreur { color: #ff7a7a; min-height: 1.2em; font-size: 0.9rem; }

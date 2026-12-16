@@ -1,14 +1,17 @@
-// Le mur : explorer, peindre un brouillon, publier, voter. À l'étape 3, tout
-// tourne dans le navigateur avec le « serveur local ».
+// Le mur : explorer, peindre un brouillon, publier, voter. En ligne, la page
+// parle au serveur Cloudflare ; sans lui (développement, essais), elle passe
+// en mode local avec joueurs d'essai et horloge avançable.
 
 import { LETTRES_ALPHABET, PALETTE, POCHOIRS, trouverPochoir } from "@graff-wall/engine";
 import { coutEncre, estImmunise, immuniteRestante, opacite, remplissageHalo } from "@graff-wall/rules";
-import type { ConfigMur, IdSurfaceMur, PochoirPose } from "@graff-wall/shared";
+import type { ConfigMur, GraffPublie, IdSurfaceMur, PochoirPose } from "@graff-wall/shared";
 import murJson from "../../../../config/wall.json";
 import { Brouillon } from "./brouillon.js";
 import { Camera } from "./camera.js";
 import { Scene } from "./scene.js";
-import { horloge, ServeurLocal, type GraffPublie } from "./serveur-local.js";
+import type { ServeurMur } from "./serveur.js";
+import { ouvrirSession, ServeurDistant, serveurEnLigne } from "./serveur-distant.js";
+import { horloge, JOUEURS_DE_TEST, ServeurLocal } from "./serveur-local.js";
 import { stockage } from "./stockage.js";
 import { coinPochoir, DIAGONALE_COIN, RAYON_POIGNEE, Surcouche } from "./surcouche.js";
 
@@ -17,8 +20,42 @@ const mur = murJson as unknown as ConfigMur;
 
 // ---------- Démarrage ----------
 
-const serveur = new ServeurLocal(mur);
-await serveur.charger();
+/** Demande pseudo (et code d'invitation pendant l'alpha) jusqu'à ce que le serveur accepte. */
+function demanderSession(surInvitation: boolean): Promise<void> {
+  const boite = $<HTMLDialogElement>("session");
+  $("session-code-ligne").hidden = !surInvitation;
+  boite.showModal();
+  return new Promise((fini) => {
+    $<HTMLFormElement>("form-session").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const motif = await ouvrirSession($<HTMLInputElement>("session-nom").value, $<HTMLInputElement>("session-code").value);
+      $("session-erreur").textContent = motif ?? "";
+      if (!motif) {
+        boite.close();
+        fini();
+      }
+    });
+  });
+}
+
+async function choisirServeur(): Promise<ServeurMur> {
+  const sante = await serveurEnLigne();
+  if (!sante) {
+    const local = new ServeurLocal(mur);
+    await local.charger();
+    return local;
+  }
+  let distant = await ServeurDistant.connecter(mur.largeur, mur.hauteur);
+  if (!distant) {
+    await demanderSession(sante.surInvitation);
+    distant = await ServeurDistant.connecter(mur.largeur, mur.hauteur);
+  }
+  if (!distant) throw new Error("La session n'a pas pu s'ouvrir.");
+  return distant;
+}
+
+const serveur = await choisirServeur();
+const local = serveur instanceof ServeurLocal ? serveur : undefined;
 const P = serveur.P;
 const cam = new Camera(mur.largeur, mur.hauteur);
 const conteneur = $("scene");
@@ -31,7 +68,7 @@ conteneur.append(brouillon.affichage, surcouche.canvas);
 
 type Mode = "explorer" | "peindre" | "placer";
 let mode: Mode = "explorer";
-let joueurId = localStorage.getItem("graffwall-joueur") ?? "joueur-1";
+let mesVotes = new Set<string>();
 let verrous = new Set<number>();
 let graffs: GraffPublie[] = [];
 const cellulesDe = new Map<string, Set<number>>();
@@ -80,12 +117,12 @@ function dessinerSurcouche(): void {
 let signatureVerrous = "";
 /** Relit le mur : graffs visibles, opacités, cases protégées. Appelé souvent : l'usure avance avec le temps. */
 function majMur(): void {
-  const maintenant = horloge.maintenant();
-  graffs = serveur.graffsActifs(maintenant);
+  const maintenant = serveur.maintenant();
+  graffs = serveur.graffs();
   for (const g of graffs) if (!cellulesDe.has(g.id)) cellulesDe.set(g.id, new Set(g.cellules));
   scene.synchroniser(graffs, maintenant, cam);
-  verrous = serveur.cellulesVerrouillees(maintenant, joueurId);
-  const signature = `${joueurId}:${verrous.size}:${graffs.filter((g) => estImmunise(g.immunityEnd, maintenant)).map((g) => g.id).join(",")}`;
+  verrous = serveur.cellulesVerrouillees();
+  const signature = `${serveur.joueurId}:${verrous.size}:${graffs.filter((g) => estImmunise(g.immunityEnd, maintenant)).map((g) => g.id).join(",")}`;
   if (signature !== signatureVerrous && !brouillon.dessine) {
     signatureVerrous = signature;
     brouillon.definirVerrous(verrous);
@@ -94,19 +131,32 @@ function majMur(): void {
   scene.selectionner(selection, cam);
   dessinerSurcouche();
   majCarte();
-  void majEtat();
+  if (local) void majEtat();
   $("horloge-texte").textContent = texteHorloge();
 }
 setInterval(majMur, 3000);
+// En ligne, l'état du joueur (encre, bombes) est relu chaque minute et après chaque action, pas plus : chaque appel compte dans le quota gratuit.
+if (!local) setInterval(() => void majEtat(), 60_000);
+serveur.surChangement = () => majMur();
 
 function texteHorloge(): string {
-  const d = horloge.decalage();
-  const heure = new Date(horloge.maintenant()).toLocaleString("fr-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const d = local ? horloge.decalage() : 0;
+  const heure = new Date(serveur.maintenant()).toLocaleString("fr-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
   return d ? `${heure} (+${Math.round(d / 3_600_000)} h)` : heure;
 }
 
+let dernierEtat: { encre: number; bombes: number; publiesAujourdhui: number } | undefined;
 async function majEtat(): Promise<void> {
-  const e = await serveur.etat(joueurId);
+  const e = await serveur.etat();
+  mesVotes = new Set(e.mesVotes);
+  dernierEtat = e;
+  afficherEtat();
+  majCarte();
+}
+
+function afficherEtat(): void {
+  const e = dernierEtat;
+  if (!e) return;
   const cout = estimation();
   $("encre-niveau").style.width = `${(100 * e.encre) / P.ENCRE_MAX}%`;
   const c = $("encre-cout");
@@ -126,7 +176,7 @@ function majBrouillon(): void {
   coutBrouillon = e ? coutEncre(e.surfacePx2, P) : 0;
   $<HTMLButtonElement>("publier").disabled = brouillon.vide;
   dessinerSurcouche();
-  void majEtat();
+  afficherEtat();
 }
 
 let minuterieMessage = 0;
@@ -152,16 +202,16 @@ function majCarte(): void {
     carte.hidden = true;
     return;
   }
-  const maintenant = horloge.maintenant();
-  const auteur = serveur.joueursDeTest().find((j) => j.id === g.auteurId)?.nom ?? "anonyme";
-  const likes = g.votes.filter((v) => v.sens === "like").length, dislikes = g.votes.length - likes;
+  const maintenant = serveur.maintenant();
+  const auteur = g.auteurNom || "anonyme";
+  const { likes, dislikes } = g;
   const reste = immuniteRestante(g.immunityEnd, maintenant);
   $("carte-texte").innerHTML =
     `<strong>Graff de ${auteur}</strong>, publié il y a ${duree(maintenant - g.publieLe)}<br>` +
     (reste > 0 ? `Protégé encore ${duree(reste)}` : "Plus protégé : on peut peindre dessus") +
     `<div class="halo"><div style="width:${100 * remplissageHalo(g.immunityEnd, maintenant, P)}%"></div></div>` +
     `Opacité ${Math.round(100 * opacite(g, maintenant, P))} % · ${likes} like(s), ${dislikes} dislike(s)`;
-  const aVote = g.votes.some((v) => v.votant === joueurId), sien = g.auteurId === joueurId;
+  const aVote = mesVotes.has(g.id), sien = g.auteurId === serveur.joueurId;
   for (const id of ["like", "dislike"]) {
     const b = $<HTMLButtonElement>(id);
     b.disabled = aVote || sien;
@@ -393,11 +443,18 @@ $("bouton-outils").addEventListener("click", () => {
 });
 
 const choixJoueur = $<HTMLSelectElement>("joueur");
-for (const j of serveur.joueursDeTest()) choixJoueur.add(new Option(j.nom, j.id));
-choixJoueur.value = joueurId;
+if (local) {
+  for (const j of JOUEURS_DE_TEST) choixJoueur.add(new Option(j.nom, j.id));
+  choixJoueur.value = local.joueurId;
+} else {
+  // En ligne : pas de changement de joueur ni d'horloge, on affiche le pseudo.
+  choixJoueur.add(new Option((serveur as ServeurDistant).nom, serveur.joueurId));
+  choixJoueur.disabled = true;
+  $("outils-essai").hidden = true;
+}
 choixJoueur.addEventListener("change", () => {
-  joueurId = choixJoueur.value;
-  localStorage.setItem("graffwall-joueur", joueurId);
+  local?.choisirJoueur(choixJoueur.value);
+  void majEtat();
   majMur();
 });
 
@@ -502,7 +559,11 @@ $("publier").addEventListener("click", async () => {
   const d = brouillon.donnees();
   const e = brouillon.empreinte(serveur.limites);
   if (!d || !e) return;
-  const r = await serveur.publier(joueurId, d, e.cellules);
+  const bouton = $<HTMLButtonElement>("publier");
+  bouton.disabled = true;
+  const r = await serveur.publier({ ...d, cellules: e.cellules }).catch(() => ({ ok: false as const, motif: "Pas de connexion au serveur : ton brouillon est gardé, réessaie." }));
+  bouton.disabled = brouillon.vide;
+  void majEtat();
   if (r.ok) {
     brouillon.vider();
     choisirMode("explorer");
@@ -517,7 +578,9 @@ $("publier").addEventListener("click", async () => {
 // Votes
 async function voter(sens: "like" | "dislike"): Promise<void> {
   if (!selection) return;
-  const r = await serveur.voter(joueurId, selection.id, sens);
+  const r = await serveur.voter(selection.id, sens).catch(() => ({ ok: false as const, motif: "Pas de connexion au serveur." }));
+  if (r.ok) mesVotes.add(selection.id);
+  void majEtat();
   if (!r.ok) message(r.motif);
   majMur();
 }
@@ -533,16 +596,19 @@ $("fermer-carte").addEventListener("click", () => {
 document.querySelectorAll<HTMLButtonElement>("[data-avance]").forEach((b) =>
   b.addEventListener("click", () => {
     horloge.avancer(Number(b.dataset.avance));
+    void majEtat();
     majMur();
   }),
 );
 $("heure-reelle").addEventListener("click", () => {
   horloge.remettre();
   majMur();
+  void majEtat();
 });
 $("vider-mur").addEventListener("click", async () => {
   if (!confirm("Effacer tous les graffs et remettre les joueurs à zéro ?")) return;
-  await serveur.toutEffacer();
+  await local?.toutEffacer();
+  void majEtat();
   selection = undefined;
   majMur();
 });
@@ -631,7 +697,7 @@ $("zoom-plus").addEventListener("click", () => zoomerCentre(1.6));
 $("zoom-moins").addEventListener("click", () => zoomerCentre(1 / 1.6));
 let indexMesGraffs = 0;
 $("mes-graffs").addEventListener("click", () => {
-  const miens = graffs.filter((g) => g.auteurId === joueurId).sort((a, b) => b.publieLe - a.publieLe);
+  const miens = graffs.filter((g) => g.auteurId === serveur.joueurId).sort((a, b) => b.publieLe - a.publieLe);
   if (!miens.length) {
     message("Tu n'as pas encore de graff sur le mur.");
     return;
@@ -654,6 +720,7 @@ $("mes-graffs").addEventListener("click", () => {
 });
 
 // ---------- C'est parti ----------
+void majEtat();
 
 await brouillon.charger();
 brouillon.positionner(cam);

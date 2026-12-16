@@ -1,0 +1,14 @@
+// Le serveur de GraffWall : un seul Worker sert le site (fichiers de apps/web/dist),
+// l'API (/api/...) et le Durable Object « Mur » qui garde graffs et joueurs (SQLite).
+// Secrets à définir une fois (Mettre en ligne.bat s'en charge) :
+//   SECRET_JETON : clé qui signe les jetons des joueurs
+//   CODE_ALPHA   : code d'invitation de l'alpha (vide = mur ouvert à tous)
+{
+  "name": "graffwall",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "../web/dist" },
+  "durable_objects": { "bindings": [{ "name": "MUR", "class_name": "Mur" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Mur"] }],
+  "observability": { "enabled": true }
+}

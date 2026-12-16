@@ -9,7 +9,7 @@ import { Application, CanvasSource, Container, Graphics, ImageSource, Sprite, Te
 import { plateformeNavigateur } from "../commun/plateforme.js";
 import type { Camera } from "./camera.js";
 import type { DemandeRendu, ReponseRendu } from "./rendu.worker.js";
-import type { GraffPublie } from "./serveur-local.js";
+import type { GraffPublie } from "@graff-wall/shared";
 
 /** Échelles d'image d'un graff : de loin (1/4) et de près (1). */
 const LOD_LOIN = 0.25;

@@ -306,6 +306,17 @@ Pistes, de la plus sûre à la plus risquée :
 
 Avis de Claude : garder 1 (fait), ajouter 4 avec les profils, étudier 2 en V1.5, et 3 seulement si une vraie demande apparaît.
 
+### Idées du 16 décembre 2026 (soir)
+
+- **Aperçu avant publication** : voir son graff avant de le publier, le faire pivoter et le déplacer un peu dans l'espace qui lui est réservé, sans l'agrandir. Prévu à l'étape 8 (finitions). Pivoter ou déplacer change les cases touchées : le serveur les recalcule comme pour tout graff.
+- **Couleurs récentes et barre de couleurs favorites.** Prévu à l'étape 8.
+- **Curseur en forme de bombe** sur ordinateur quand on peint. Prévu à l'étape 8. Rien sur téléphone (pas de pointeur visible).
+- **Tutoriel guidé** : écran grisé, boutons mis en valeur (bombes, encre…), et points d'interrogation qui expliquent chaque élément. Prévu à l'étape 8 (le tutoriel fait partie des critères du MVP).
+- **Bombes spéciales** : dorée, argentée, effets métalliques avec reflets, arc-en-ciel ; plus tard des catégories de bombes prêtes à l'emploi. Demande un ajout au moteur de dessin (un « effet » par tracé), sans changer les graffs existants. V1.5.
+- **Outils de croquis** : stylo, crayon, pinceau, pour ceux qui dessinent bien sans maîtriser la bombe. La bombe reste le style principal ; ces outils seraient un autre style. À cadrer (mêmes règles d'encre ? mêmes murs ?). V1.5 ou plus tard.
+- **Murs pleins** : quand il y aura foule, il faudra une autre gestion de la place (choisir l'endroit avant de peindre, réservation, murs supplémentaires). À penser avant l'ouverture au public.
+- Vibration du téléphone : écartée pour l'instant.
+
 ## Décisions à prendre
 
 Ces points sont à trancher ensemble avant de mettre à jour le cahier des charges V1. Les deux premiers concernent le MVP et sont les plus urgents.
