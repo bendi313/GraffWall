@@ -4,5 +4,7 @@ Règle (cahier des charges, « Sources libres de droit ») : aucun fichier n'ent
 
 | Fichier | Type | Source | Auteur | Licence | Crédit à afficher | Ajouté le |
 | --- | --- | --- | --- | --- | --- | --- |
+| `packages/engine/src/pochoirs.ts` : étoile, cœur, couronne, flèche, cadenas, éclair, cercle, carré, alphabet 5 × 7, éclaboussure | Pochoirs (formes SVG écrites en code) | Créés pour le projet | Claude Code, pour le projet | Propriété du projet | Aucun | 2026-12-16 |
+| `packages/engine/src/surfaces.ts` : béton, brique, plaques de métal, rideau de fer | Textures générées par programme | Créées pour le projet | Claude Code, pour le projet | Propriété du projet | Aucun | 2026-12-16 |
 
-Aucun fichier pour l'instant.
+Aucune image, police ou icône externe n'est utilisée pour l'instant.

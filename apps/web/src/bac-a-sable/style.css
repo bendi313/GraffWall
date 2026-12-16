@@ -1,0 +1,33 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #151515; color: #eee; font-family: system-ui, sans-serif; }
+.appli { display: flex; height: 100%; }
+.scene { flex: 1; display: grid; place-items: center; padding: 12px; min-width: 0; }
+.cadre { position: relative; width: min(100%, calc(100vh - 24px)); aspect-ratio: 1; }
+.cadre canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; border-radius: 4px; }
+#mur { box-shadow: 0 6px 30px #000a; }
+#calque-pochoir { pointer-events: none; }
+.panneau { width: 320px; overflow-y: auto; padding: 12px 16px 24px; background: #1e1e1e; border-left: 1px solid #333; }
+h1 { font-size: 1.2rem; margin: 4px 0 12px; }
+h1 small { color: #ff4fa3; font-weight: 400; }
+h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: #aaa; margin: 16px 0 8px; }
+section label { display: block; font-size: 0.9rem; margin-top: 8px; }
+input[type="range"] { width: 100%; }
+output { color: #ff4fa3; margin-left: 6px; }
+.groupe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+button { background: #2b2b2b; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 8px 10px; font-size: 0.9rem; cursor: pointer; }
+button:hover { border-color: #888; }
+button.actif { background: #ff4fa3; border-color: #ff4fa3; color: #111; font-weight: 600; }
+.palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.palette button { aspect-ratio: 1; padding: 0; border: 2px solid #0000; border-radius: 50%; }
+.palette button.actif { border-color: #fff; outline: 2px solid #ff4fa3; }
+.libre { display: flex; align-items: center; gap: 8px; }
+.pochoirs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pochoirs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 0.7rem; }
+.pochoirs canvas { width: 32px; height: 32px; }
+.info { font-size: 0.8rem; color: #aaa; min-height: 2.4em; }
+@media (max-width: 800px) {
+  .appli { flex-direction: column; height: auto; }
+  .scene { padding: 6px; position: sticky; top: 0; z-index: 2; background: #151515; }
+  .cadre { width: 100%; }
+  .panneau { width: 100%; border-left: 0; border-top: 1px solid #333; }
+}

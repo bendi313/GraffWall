@@ -5,5 +5,11 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
-  "dependencies": { "@graff-wall/shared": "*" }
+  "dependencies": {
+    "@graff-wall/shared": "*"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "tsx": "^4.23.16"
+  }
 }

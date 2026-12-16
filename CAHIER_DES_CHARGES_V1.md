@@ -828,3 +828,4 @@ Le MVP est terminé quand chaque point ci-dessous est vérifié, sur ordinateur 
 | 2026-12-16 | Un visiteur peut sortir de la validation sous bâche, comme un compte : après NB\_GRAFFS\_CONFIANCE = 3 graffs validés sans refus, confiance attachée à son jeton. |
 | 2026-12-16 | Projet rangé dans les Labos, genre Labo + (piste rentable assumée). |
 | 2026-12-16 | Quotas gratuits vérifiés sur les pages officielles : voir `docs/QUOTAS_GRATUITS.md`. Point d'attention : un Worker gratuit n'a que 10 ms de calcul par requête, la vérification d'un graff (encre, cellules) doit tenir dans ce temps. |
+| 2026-12-16 | Étape 1 : les 10 pochoirs du MVP sont des formes SVG écrites en code (`packages/engine/src/pochoirs.ts`) et les 4 surfaces sont générées par programme (`packages/engine/src/surfaces.ts`), propriété du projet. L'alphabet est provisoire (lettres en barres de 5 × 7) : le style définitif sera choisi lors du travail sur le visuel. |

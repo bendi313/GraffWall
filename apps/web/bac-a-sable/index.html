@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>GraffWall — bac à sable</title>
+    <link rel="stylesheet" href="/src/bac-a-sable/style.css" />
+  </head>
+  <body>
+    <div class="appli">
+      <div class="scene">
+        <div class="cadre" id="cadre">
+          <canvas id="mur" width="1024" height="1024"></canvas>
+          <canvas id="calque-pochoir" width="1024" height="1024"></canvas>
+        </div>
+      </div>
+      <aside class="panneau">
+        <h1>Bac à sable <small>GraffWall</small></h1>
+
+        <section>
+          <h2>Mode</h2>
+          <div class="groupe" id="modes">
+            <button data-mode="peindre" class="actif">Peindre</button>
+            <button data-mode="placer">Placer le pochoir</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>Buse <output id="valeur-buse"></output></h2>
+          <input type="range" id="buse" />
+          <div class="groupe" id="prereglages">
+            <button data-buse="8">Fin</button>
+            <button data-buse="24">Moyen</button>
+            <button data-buse="56">Large</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>Couleur</h2>
+          <div class="palette" id="palette"></div>
+          <label class="libre">Couleur libre <input type="color" id="couleur-libre" /></label>
+        </section>
+
+        <section>
+          <h2>Pochoir</h2>
+          <div class="pochoirs" id="pochoirs"></div>
+          <label id="choix-lettre" hidden>Lettre <select id="lettre"></select></label>
+          <label>Taille <output id="valeur-taille"></output><input type="range" id="taille-pochoir" /></label>
+          <label>Rotation <output id="valeur-angle"></output><input type="range" id="angle-pochoir" min="-180" max="180" value="0" /></label>
+        </section>
+
+        <section>
+          <h2>Surface</h2>
+          <div class="groupe" id="surfaces"></div>
+        </section>
+
+        <section>
+          <div class="groupe">
+            <button id="annuler">↶ Annuler</button>
+            <button id="retablir">↷ Rétablir</button>
+            <button id="effacer">Tout effacer</button>
+          </div>
+          <div class="groupe">
+            <button id="verifier">Vérifier le rendu</button>
+            <button id="telecharger">Télécharger l'image</button>
+          </div>
+          <p class="info" id="info"></p>
+        </section>
+      </aside>
+    </div>
+    <script type="module" src="/src/bac-a-sable/main.ts"></script>
+  </body>
+</html>

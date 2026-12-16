@@ -8,9 +8,12 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b && npm run typecheck -w @graff-wall/web",
+    "test:e2e": "playwright test",
+    "bac-a-sable": "npm run dev -w @graff-wall/web"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
