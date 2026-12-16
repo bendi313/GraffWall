@@ -112,7 +112,41 @@ function dessinerPochoir(): void {
   ctxPochoir.strokeStyle = "rgba(255,255,255,0.6)";
   ctxPochoir.strokeRect(-8, -8, 116, 116);
   ctxPochoir.restore();
+  if (mode === "placer") {
+    // Poignée du coin : la tirer agrandit, rapetisse et tourne le pochoir.
+    const { x, y } = coinPochoir(pochoir);
+    const r = RAYON_POIGNEE * echelleEcran();
+    ctxPochoir.fillStyle = "#ff4fa3";
+    ctxPochoir.strokeStyle = "#111";
+    ctxPochoir.lineWidth = 2 * echelleEcran();
+    ctxPochoir.beginPath();
+    ctxPochoir.arc(x, y, r, 0, Math.PI * 2);
+    ctxPochoir.fill();
+    ctxPochoir.stroke();
+    ctxPochoir.beginPath();
+    ctxPochoir.arc(x, y, r * 0.5, -Math.PI * 0.1, Math.PI * 1.3);
+    ctxPochoir.stroke();
+  }
 }
+
+/** Rayon de la poignée, en pixels d'écran. */
+const RAYON_POIGNEE = 16;
+/** Distance du centre au coin du carton, en fraction de la taille du pochoir (carton de -8 à 108 sur 100). */
+const DIAGONALE_COIN = 0.58 * Math.SQRT2;
+
+/** Pixels du mur par pixel d'écran (le mur est affiché réduit). */
+function echelleEcran(): number {
+  return TAILLE / mur.getBoundingClientRect().width;
+}
+
+function coinPochoir(p: PochoirPose): { x: number; y: number } {
+  const a = ((p.angle - 45) * Math.PI) / 180;
+  const d = p.taille * DIAGONALE_COIN;
+  return { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
+}
+
+const borneTaille = (t: number) => Math.max(40, Math.min(TAILLE, Math.round(t)));
+const borneAngle = (a: number) => Math.round((((a % 360) + 540) % 360) - 180);
 
 // ---------- Saisie du geste ----------
 
@@ -127,7 +161,68 @@ interface GesteEnCours {
 }
 
 let enCours: GesteEnCours | undefined;
-let deplacement: { dx: number; dy: number; pointeur: number } | undefined;
+
+/** Manipulation du pochoir : un doigt le déplace ou tire la poignée, deux doigts le pincent et le tournent. */
+const doigts = new Map<number, { x: number; y: number }>();
+let manip:
+  | { type: "deplacer"; dx: number; dy: number }
+  | { type: "poignee" }
+  | { type: "pince"; dist0: number; angle0: number; taille0: number; angleP0: number; cx0: number; cy0: number; px0: number; py0: number }
+  | undefined;
+
+function commencerManip(): void {
+  if (!pochoir) return;
+  const pts = [...doigts.values()];
+  if (pts.length >= 2) {
+    const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
+    manip = {
+      type: "pince",
+      dist0: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+      angle0: Math.atan2(b.y - a.y, b.x - a.x),
+      taille0: pochoir.taille,
+      angleP0: pochoir.angle,
+      cx0: (a.x + b.x) / 2,
+      cy0: (a.y + b.y) / 2,
+      px0: pochoir.x,
+      py0: pochoir.y,
+    };
+  } else if (pts.length === 1) {
+    const p = pts[0]!;
+    const coin = coinPochoir(pochoir);
+    const proche = Math.hypot(p.x - coin.x, p.y - coin.y) <= RAYON_POIGNEE * 1.8 * echelleEcran();
+    manip = proche ? { type: "poignee" } : { type: "deplacer", dx: pochoir.x - p.x, dy: pochoir.y - p.y };
+  } else {
+    manip = undefined;
+  }
+}
+
+function appliquerManip(): void {
+  if (!pochoir || !manip) return;
+  const pts = [...doigts.values()];
+  if (manip.type === "deplacer" && pts[0]) {
+    pochoir.x = Math.round(pts[0].x + manip.dx);
+    pochoir.y = Math.round(pts[0].y + manip.dy);
+  } else if (manip.type === "poignee" && pts[0]) {
+    const vx = pts[0].x - pochoir.x, vy = pts[0].y - pochoir.y;
+    pochoir.taille = borneTaille(Math.hypot(vx, vy) / DIAGONALE_COIN);
+    pochoir.angle = borneAngle((Math.atan2(vy, vx) * 180) / Math.PI + 45);
+  } else if (manip.type === "pince" && pts.length >= 2) {
+    const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
+    const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    pochoir.taille = borneTaille((manip.taille0 * dist) / manip.dist0);
+    pochoir.angle = borneAngle(manip.angleP0 + ((angle - manip.angle0) * 180) / Math.PI);
+    pochoir.x = Math.round(manip.px0 + (a.x + b.x) / 2 - manip.cx0);
+    pochoir.y = Math.round(manip.py0 + (a.y + b.y) / 2 - manip.cy0);
+  }
+  majCurseursPochoir();
+  dessinerPochoir();
+}
+
+function positionLibre(e: PointerEvent): { x: number; y: number } {
+  const r = mur.getBoundingClientRect();
+  return { x: ((e.clientX - r.left) / r.width) * TAILLE, y: ((e.clientY - r.top) / r.height) * TAILLE };
+}
 
 function position(e: PointerEvent): { x: number; y: number } {
   const r = mur.getBoundingClientRect();
@@ -168,14 +263,16 @@ function ajouterPoint(e: PointerEvent, g: GesteEnCours): void {
 let dernierEvenement: PointerEvent | undefined;
 
 mur.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0 || enCours || deplacement) return;
-  mur.setPointerCapture(e.pointerId);
-  const { x, y } = position(e);
   if (mode === "placer") {
     if (!pochoir) return;
-    deplacement = { dx: pochoir.x - x, dy: pochoir.y - y, pointeur: e.pointerId };
+    mur.setPointerCapture(e.pointerId);
+    doigts.set(e.pointerId, positionLibre(e));
+    commencerManip();
     return;
   }
+  if (e.button !== 0 || enCours) return;
+  mur.setPointerCapture(e.pointerId);
+  const { x, y } = position(e);
   const trace: Trace = { couleur, buse, points: [{ x, y, t: 0, p: 140 }], pochoir: pochoir ? { ...pochoir } : undefined };
   enCours = {
     trace,
@@ -191,11 +288,9 @@ mur.addEventListener("pointerdown", (e) => {
 });
 
 mur.addEventListener("pointermove", (e) => {
-  if (deplacement && e.pointerId === deplacement.pointeur && pochoir) {
-    const { x, y } = position(e);
-    pochoir.x = x + deplacement.dx;
-    pochoir.y = y + deplacement.dy;
-    dessinerPochoir();
+  if (doigts.has(e.pointerId)) {
+    doigts.set(e.pointerId, positionLibre(e));
+    appliquerManip();
     return;
   }
   if (!enCours || e.pointerId !== enCours.pointeur) return;
@@ -205,8 +300,8 @@ mur.addEventListener("pointermove", (e) => {
 });
 
 function finir(e: PointerEvent): void {
-  if (deplacement && e.pointerId === deplacement.pointeur) {
-    deplacement = undefined;
+  if (doigts.delete(e.pointerId)) {
+    commencerManip();
     return;
   }
   if (!enCours || e.pointerId !== enCours.pointeur) return;
@@ -228,8 +323,8 @@ mur.addEventListener(
   (e) => {
     if (mode !== "placer" || !pochoir) return;
     e.preventDefault();
-    if (e.shiftKey) pochoir.angle = ((pochoir.angle + Math.sign(e.deltaY) * 5 + 540) % 360) - 180;
-    else pochoir.taille = Math.max(40, Math.min(TAILLE, Math.round(pochoir.taille * (e.deltaY > 0 ? 0.93 : 1.07))));
+    if (e.shiftKey) pochoir.angle = borneAngle(pochoir.angle + Math.sign(e.deltaY) * 5);
+    else pochoir.taille = borneTaille(pochoir.taille * (e.deltaY > 0 ? 0.93 : 1.07));
     majCurseursPochoir();
     dessinerPochoir();
   },
@@ -465,7 +560,7 @@ $("telecharger").addEventListener("click", () => {
 });
 
 // Accès pour les tests automatiques : les tracés et la graine du brouillon.
-(window as unknown as { bacASable: unknown }).bacASable = { graff: () => ({ graine, traces }) };
+(window as unknown as { bacASable: unknown }).bacASable = { graff: () => ({ graine, traces }), pochoir: () => pochoir };
 
 // ---------- Démarrage ----------
 

@@ -30,6 +30,23 @@ test("peindre, poser un pochoir, annuler et vérifier le rendu", async ({ page }
 
   // Pochoir étoile au centre, rempli en zigzag.
   await page.getByRole("button", { name: "Étoile" }).click();
+
+  // La poignée du coin agrandit et tourne le pochoir.
+  type Pose = { x: number; y: number; taille: number; angle: number };
+  const lirePochoir = () => page.evaluate(() => (window as unknown as { bacASable: { pochoir(): Pose } }).bacASable.pochoir());
+  const avant = await lirePochoir();
+  const boite = (await page.locator("#mur").boundingBox())!;
+  const k = boite.width / 1024;
+  const a = ((avant.angle - 45) * Math.PI) / 180, d = avant.taille * 0.58 * Math.SQRT2;
+  const coin = { x: boite.x + (avant.x + Math.cos(a) * d) * k, y: boite.y + (avant.y + Math.sin(a) * d) * k };
+  await page.mouse.move(coin.x, coin.y);
+  await page.mouse.down();
+  await page.mouse.move(coin.x + 60 * k, coin.y + 40 * k, { steps: 5 });
+  await page.mouse.up();
+  const apres = await lirePochoir();
+  expect(apres.taille).toBeGreaterThan(avant.taille);
+  expect(apres.angle).not.toBe(avant.angle);
+  expect([apres.x, apres.y]).toEqual([avant.x, avant.y]);
   await page.getByRole("button", { name: "Peindre" }).click();
   await page.locator('.palette button[title="#ffffff"]').click();
   const zigzag: [number, number][] = [];

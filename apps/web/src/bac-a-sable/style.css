@@ -31,3 +31,4 @@ button.actif { background: #ff4fa3; border-color: #ff4fa3; color: #111; font-wei
   .cadre { width: 100%; }
   .panneau { width: 100%; border-left: 0; border-top: 1px solid #333; }
 }
+.aide { font-size: 0.8rem; color: #aaa; margin: 6px 0 0; }

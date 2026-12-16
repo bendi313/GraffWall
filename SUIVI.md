@@ -10,8 +10,7 @@ Le cahier des charges V1 est fixé (`CAHIER_DES_CHARGES_V1.md`), avec toutes les
 
 ## En attente de moi
 
-- [ ] Double-cliquer `Lancer le bac a sable.bat`, peindre sur PC puis sur mon téléphone, et dire à Claude ce qui ne va pas : rendu du spray, coulures, pochoirs, surfaces, confort du geste
-- [ ] Dépôt GitHub public ou privé ? Public : les aperçus du mur (GitHub Actions) sont gratuits sans limite, mais le code est visible de tous. Privé : environ 2 000 minutes gratuites par mois, il faudra calculer les aperçus moins souvent.
+- [ ] Essayer le bac à sable sur mon téléphone, à la maison (au bureau, le réseau bloque) : geste au doigt, pincement des pochoirs à deux doigts
 - [ ] Travailler le visuel avec Claude : style des pochoirs, rendu des surfaces, interface, logo
 - [ ] Trouver 15 à 20 testeurs pour le test fermé Google Play (V1.5)
 
