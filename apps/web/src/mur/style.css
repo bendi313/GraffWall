@@ -1,0 +1,50 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0d0d; color: #eee; font-family: system-ui, sans-serif; overscroll-behavior: none; }
+#scene { position: fixed; inset: 0; touch-action: none; overflow: hidden; }
+#scene canvas { position: absolute; left: 0; top: 0; }
+#scene .brouillon, #scene .surcouche { pointer-events: none; transform-origin: 0 0; }
+#scene .brouillon { image-rendering: auto; }
+button { background: #2b2b2b; color: #eee; border: 1px solid #444; border-radius: 8px; padding: 8px 12px; font-size: 0.95rem; cursor: pointer; }
+button:hover:not(:disabled) { border-color: #888; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.actif, button.principal { background: #ff4fa3; border-color: #ff4fa3; color: #111; font-weight: 600; }
+button.danger { border-color: #a3001b; color: #ff9e8a; }
+.groupe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#haut { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 6px 10px; background: #161616e6; border: 1px solid #333; border-radius: 12px; font-size: 0.9rem; z-index: 5; }
+.logo { color: #ff4fa3; letter-spacing: 0.04em; }
+.joueur select { background: #2b2b2b; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 3px; }
+.jauge { display: flex; align-items: center; gap: 6px; }
+.barre { position: relative; width: 110px; height: 10px; background: #333; border-radius: 5px; overflow: hidden; }
+#encre-niveau { position: absolute; inset: 0 auto 0 0; background: #00a6ff; }
+#encre-cout { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, #ff4fa3, #ff4fa3 3px, #ff4fa388 3px, #ff4fa388 6px); }
+.horloge { margin-left: auto; position: relative; }
+.horloge summary { cursor: pointer; list-style: none; padding: 4px 8px; border: 1px solid #444; border-radius: 6px; }
+.horloge .menu { position: absolute; right: 0; top: 36px; width: 260px; padding: 10px; background: #1e1e1e; border: 1px solid #444; border-radius: 10px; }
+.horloge .menu p { margin: 0 0 8px; color: #aaa; font-size: 0.85rem; }
+.horloge .menu .groupe { margin-bottom: 8px; }
+.horloge a { color: #ff4fa3; }
+#bas { position: fixed; bottom: 10px; left: 8px; right: 8px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; z-index: 5; }
+#bas .groupe { background: #161616e6; border: 1px solid #333; border-radius: 12px; padding: 6px; }
+#outils { position: fixed; right: 8px; bottom: 74px; width: 300px; max-height: calc(100vh - 150px); overflow-y: auto; padding: 8px 14px 14px; background: #1b1b1bf2; border: 1px solid #333; border-radius: 12px; z-index: 6; }
+#outils h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #aaa; margin: 12px 0 6px; }
+#outils input[type="range"] { width: 100%; }
+#outils output { color: #ff4fa3; margin-left: 6px; }
+#outils .aide { font-size: 0.8rem; color: #aaa; }
+#outils label { display: block; font-size: 0.9rem; margin-top: 6px; }
+.palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.palette button { aspect-ratio: 1; padding: 0; border: 2px solid #0000; border-radius: 50%; }
+.palette button.actif { border-color: #fff; outline: 2px solid #ff4fa3; }
+.libre { display: flex; align-items: center; gap: 8px; }
+.pochoirs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pochoirs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 0.7rem; }
+.pochoirs canvas { width: 28px; height: 28px; }
+#carte { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(360px, calc(100vw - 16px)); padding: 12px; background: #1b1b1bf2; border: 1px solid #ff4fa3; border-radius: 12px; z-index: 6; font-size: 0.9rem; }
+#carte-texte { margin-bottom: 10px; line-height: 1.5; }
+.halo { height: 8px; background: #333; border-radius: 4px; overflow: hidden; margin: 4px 0; }
+.halo div { height: 100%; background: linear-gradient(90deg, #ff4fa3, #ffe600); }
+#message { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); max-width: min(480px, calc(100vw - 16px)); padding: 10px 14px; background: #1e1e1e; border: 1px solid #ff4fa3; border-radius: 10px; z-index: 7; font-size: 0.95rem; }
+@media (max-width: 700px) {
+  #haut { font-size: 0.8rem; gap: 6px; }
+  .barre { width: 70px; }
+  #outils { left: 8px; right: 8px; width: auto; max-height: 50vh; }
+}

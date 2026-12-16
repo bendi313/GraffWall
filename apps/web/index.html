@@ -2,17 +2,101 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <title>GraffWall</title>
-    <style>
-      body { background: #151515; color: #eee; font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }
-      a { color: #ff4fa3; font-size: 1.3rem; }
-    </style>
+    <link rel="stylesheet" href="/src/mur/style.css" />
+    <script>
+      // Affiche toute erreur sur la page, pour comprendre un écran vide sur téléphone.
+      function montrerErreur(texte) {
+        var b = document.getElementById("erreurs") || document.body.appendChild(Object.assign(document.createElement("pre"), { id: "erreurs" }));
+        b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;margin:0;padding:10px;background:#a3001b;color:#fff;font-size:12px;white-space:pre-wrap;max-height:40vh;overflow:auto";
+        b.textContent += "Erreur : " + texte + "\n";
+      }
+      window.addEventListener("error", function (e) { montrerErreur(e.message + (e.filename ? " (" + e.filename + ":" + e.lineno + ")" : "")); });
+      window.addEventListener("unhandledrejection", function (e) { montrerErreur(String(e.reason)); });
+    </script>
   </head>
   <body>
-    <main>
-      <h1>GraffWall</h1>
-      <p>En construction. <a href="/bac-a-sable/">Ouvrir le bac à sable du spray</a></p>
-    </main>
+    <div id="scene"></div>
+
+    <header id="haut">
+      <strong class="logo">GraffWall</strong>
+      <label class="joueur">Joueur <select id="joueur"></select></label>
+      <div class="jauge" title="Encre : se recharge en 60 min">
+        <span>Encre</span>
+        <div class="barre"><div id="encre-niveau"></div><div id="encre-cout"></div></div>
+        <span id="encre-texte"></span>
+      </div>
+      <span id="bombes" title="Bombes : une par graff publié"></span>
+      <details class="horloge">
+        <summary id="horloge-texte">Horloge</summary>
+        <div class="menu">
+          <p>Pour tester l'immunité et l'usure, fais avancer le temps du mur.</p>
+          <div class="groupe">
+            <button data-avance="3600000">+1 h</button>
+            <button data-avance="21600000">+6 h</button>
+            <button data-avance="86400000">+1 jour</button>
+          </div>
+          <div class="groupe">
+            <button id="heure-reelle">Revenir à l'heure réelle</button>
+            <button id="vider-mur" class="danger">Vider le mur</button>
+          </div>
+          <p><a href="/bac-a-sable/">Bac à sable</a></p>
+        </div>
+      </details>
+    </header>
+
+    <div id="carte" hidden>
+      <div id="carte-texte"></div>
+      <div class="groupe">
+        <button id="like">♥ Like</button>
+        <button id="dislike">Dislike</button>
+        <button id="fermer-carte">Fermer</button>
+      </div>
+    </div>
+
+    <div id="message" hidden></div>
+
+    <aside id="outils" hidden>
+      <section>
+        <h2>Buse <output id="valeur-buse"></output></h2>
+        <input type="range" id="buse" />
+        <div class="groupe" id="prereglages">
+          <button data-buse="8">Fin</button>
+          <button data-buse="24">Moyen</button>
+          <button data-buse="56">Large</button>
+        </div>
+      </section>
+      <section>
+        <h2>Couleur</h2>
+        <div class="palette" id="palette"></div>
+        <label class="libre">Couleur libre <input type="color" id="couleur-libre" /></label>
+      </section>
+      <section>
+        <h2>Pochoir</h2>
+        <div class="pochoirs" id="pochoirs"></div>
+        <label id="choix-lettre" hidden>Lettre <select id="lettre"></select></label>
+        <p class="aide">Choisis un pochoir, place-le (poignée rose pour la taille et la rotation, ou deux doigts), puis repasse en « Peindre ».</p>
+      </section>
+      <section class="groupe">
+        <button id="annuler">↶ Annuler</button>
+        <button id="retablir">↷ Rétablir</button>
+        <button id="effacer" class="danger">Effacer le brouillon</button>
+      </section>
+    </aside>
+
+    <nav id="bas">
+      <div class="groupe" id="modes">
+        <button data-mode="explorer" class="actif">Explorer</button>
+        <button data-mode="peindre">Peindre</button>
+        <button data-mode="placer" id="mode-placer" hidden>Placer le pochoir</button>
+      </div>
+      <div class="groupe">
+        <button id="bouton-outils">Outils</button>
+        <button id="publier" class="principal" disabled>Publier</button>
+      </div>
+    </nav>
+
+    <script type="module" src="/src/mur/main.ts"></script>
   </body>
 </html>

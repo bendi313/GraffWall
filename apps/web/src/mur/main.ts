@@ -1,0 +1,566 @@
+// Le mur : explorer, peindre un brouillon, publier, voter. À l'étape 3, tout
+// tourne dans le navigateur avec le « serveur local ».
+
+import { LETTRES_ALPHABET, PALETTE, POCHOIRS, trouverPochoir } from "@graff-wall/engine";
+import { coutEncre, estImmunise, immuniteRestante, opacite, remplissageHalo } from "@graff-wall/rules";
+import type { ConfigMur, IdSurfaceMur, PochoirPose } from "@graff-wall/shared";
+import murJson from "../../../../config/wall.json";
+import { Brouillon } from "./brouillon.js";
+import { Camera } from "./camera.js";
+import { Scene } from "./scene.js";
+import { horloge, ServeurLocal, type GraffPublie } from "./serveur-local.js";
+import { coinPochoir, DIAGONALE_COIN, RAYON_POIGNEE, Surcouche } from "./surcouche.js";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const mur = murJson as unknown as ConfigMur;
+
+// ---------- Démarrage ----------
+
+const serveur = new ServeurLocal(mur);
+await serveur.charger();
+const P = serveur.P;
+const cam = new Camera(mur.largeur, mur.hauteur);
+const conteneur = $("scene");
+const scene = new Scene(mur, P);
+await scene.demarrer(conteneur);
+const reliefs = new Map<IdSurfaceMur, HTMLCanvasElement>([...scene.surfaces].map(([id, s]) => [id, s.relief]));
+const brouillon = new Brouillon(mur, P, reliefs, () => majBrouillon());
+const surcouche = new Surcouche();
+conteneur.append(brouillon.affichage, surcouche.canvas);
+
+type Mode = "explorer" | "peindre" | "placer";
+let mode: Mode = "explorer";
+let joueurId = localStorage.getItem("graffwall-joueur") ?? "joueur-1";
+let verrous = new Set<number>();
+let graffs: GraffPublie[] = [];
+const cellulesDe = new Map<string, Set<number>>();
+let selection: GraffPublie | undefined;
+const outil = { couleur: PALETTE[7]!, buse: 24, pochoir: undefined as PochoirPose | undefined, lettre: "A" };
+
+function redimensionner(): void {
+  cam.redimensionner(conteneur.clientWidth, conteneur.clientHeight);
+  surcouche.redimensionner(conteneur.clientWidth, conteneur.clientHeight);
+  rafraichir();
+}
+new ResizeObserver(redimensionner).observe(conteneur);
+
+// Position de départ : celle de l'adresse (#@x,y,zoom), sinon tout le mur.
+cam.redimensionner(conteneur.clientWidth, conteneur.clientHeight);
+const ancre = /^#@(-?[\d.]+),(-?[\d.]+),([\d.]+)$/.exec(location.hash);
+if (ancre) cam.centrerSur(Number(ancre[1]), Number(ancre[2]), Number(ancre[3]));
+else cam.centrerSur(mur.largeur / 2, mur.hauteur / 2, cam.zoomMin);
+
+// ---------- Affichage ----------
+
+let majAdresse = 0;
+function rafraichir(): void {
+  scene.appliquerCamera(cam);
+  brouillon.positionner(cam);
+  dessinerSurcouche();
+  clearTimeout(majAdresse);
+  majAdresse = window.setTimeout(() => {
+    const c = cam.versMonde(cam.largeurEcran / 2, cam.hauteurEcran / 2);
+    history.replaceState(null, "", `#@${Math.round(c.x)},${Math.round(c.y)},${cam.zoom.toFixed(3)}`);
+  }, 400);
+}
+
+function dessinerSurcouche(): void {
+  surcouche.dessiner(cam, {
+    actif: mode !== "explorer",
+    verrous,
+    tailleCellule: P.TAILLE_CELLULE,
+    cadres: brouillon.cadres(),
+    pochoir: outil.pochoir,
+    placement: mode === "placer",
+  });
+}
+
+let signatureVerrous = "";
+/** Relit le mur : graffs visibles, opacités, cases protégées. Appelé souvent : l'usure avance avec le temps. */
+function majMur(): void {
+  const maintenant = horloge.maintenant();
+  graffs = serveur.graffsActifs(maintenant);
+  for (const g of graffs) if (!cellulesDe.has(g.id)) cellulesDe.set(g.id, new Set(g.cellules));
+  scene.synchroniser(graffs, maintenant, cam);
+  verrous = serveur.cellulesVerrouillees(maintenant);
+  const signature = `${verrous.size}:${graffs.filter((g) => estImmunise(g.immunityEnd, maintenant)).map((g) => g.id).join(",")}`;
+  if (signature !== signatureVerrous && !brouillon.dessine) {
+    signatureVerrous = signature;
+    brouillon.definirVerrous(verrous);
+  }
+  if (selection) selection = graffs.find((g) => g.id === selection!.id);
+  scene.selectionner(selection, cam);
+  dessinerSurcouche();
+  majCarte();
+  void majEtat();
+  $("horloge-texte").textContent = texteHorloge();
+}
+setInterval(majMur, 3000);
+
+function texteHorloge(): string {
+  const d = horloge.decalage();
+  const heure = new Date(horloge.maintenant()).toLocaleString("fr-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return d ? `${heure} (+${Math.round(d / 3_600_000)} h)` : heure;
+}
+
+async function majEtat(): Promise<void> {
+  const e = await serveur.etat(joueurId);
+  const cout = estimation();
+  $("encre-niveau").style.width = `${(100 * e.encre) / P.ENCRE_MAX}%`;
+  const c = $("encre-cout");
+  c.style.left = `${(100 * Math.max(0, e.encre - cout)) / P.ENCRE_MAX}%`;
+  c.style.width = `${(100 * Math.min(cout, e.encre)) / P.ENCRE_MAX}%`;
+  $("encre-texte").textContent = cout ? `${Math.floor(e.encre)} − ${Math.ceil(cout)}` : `${Math.floor(e.encre)} / ${P.ENCRE_MAX}`;
+  $("bombes").textContent = `Bombes : ${e.bombes} · Graffs aujourd'hui : ${e.publiesAujourdhui} / ${P.GRAFFS_MUR_MAX_JOUR}`;
+}
+
+let coutBrouillon = 0;
+function estimation(): number {
+  return coutBrouillon;
+}
+
+function majBrouillon(): void {
+  const e = brouillon.empreinte(serveur.limites);
+  coutBrouillon = e ? coutEncre(e.surfacePx2, P) : 0;
+  $<HTMLButtonElement>("publier").disabled = brouillon.vide;
+  dessinerSurcouche();
+  void majEtat();
+}
+
+let minuterieMessage = 0;
+function message(texte: string, duree = 4000): void {
+  const m = $("message");
+  m.textContent = texte;
+  m.hidden = false;
+  clearTimeout(minuterieMessage);
+  minuterieMessage = window.setTimeout(() => (m.hidden = true), duree);
+}
+
+function duree(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 48 ? `${h} h ${String(min % 60).padStart(2, "0")}` : `${Math.round(h / 24)} jours`;
+}
+
+function majCarte(): void {
+  const carte = $("carte");
+  const g = selection;
+  if (!g || mode !== "explorer") {
+    carte.hidden = true;
+    return;
+  }
+  const maintenant = horloge.maintenant();
+  const auteur = serveur.joueursDeTest().find((j) => j.id === g.auteurId)?.nom ?? "anonyme";
+  const likes = g.votes.filter((v) => v.sens === "like").length, dislikes = g.votes.length - likes;
+  const reste = immuniteRestante(g.immunityEnd, maintenant);
+  $("carte-texte").innerHTML =
+    `<strong>Graff de ${auteur}</strong>, publié il y a ${duree(maintenant - g.publieLe)}<br>` +
+    (reste > 0 ? `Protégé encore ${duree(reste)}` : "Plus protégé : on peut peindre dessus") +
+    `<div class="halo"><div style="width:${100 * remplissageHalo(g.immunityEnd, maintenant, P)}%"></div></div>` +
+    `Opacité ${Math.round(100 * opacite(g, maintenant, P))} % · ${likes} like(s), ${dislikes} dislike(s)`;
+  const aVote = g.votes.some((v) => v.votant === joueurId), sien = g.auteurId === joueurId;
+  for (const id of ["like", "dislike"]) {
+    const b = $<HTMLButtonElement>(id);
+    b.disabled = aVote || sien;
+    b.title = sien ? "On ne vote pas pour ses propres graffs" : aVote ? "Déjà voté" : "";
+  }
+  carte.hidden = false;
+}
+
+// ---------- Gestes ----------
+
+const doigts = new Map<number, { x: number; y: number }>();
+let geste: "aucun" | "peinture" | "camera" | "pochoir" = "aucun";
+let debutPeinture = 0;
+let appui: { x: number; y: number; t: number; bouge: boolean } | undefined;
+let espace = false;
+
+function ecran(e: { clientX: number; clientY: number }): { x: number; y: number } {
+  const r = conteneur.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+// Pochoir : un doigt le déplace ou tire la poignée, deux doigts le pincent et le tournent.
+let manip:
+  | { type: "deplacer"; dx: number; dy: number }
+  | { type: "poignee" }
+  | { type: "pince"; dist0: number; angle0: number; taille0: number; angleP0: number; cx0: number; cy0: number; px0: number; py0: number }
+  | undefined;
+const borneTaille = (t: number) => Math.max(40, Math.min(P.TAILLE_MAX_GRAFF, Math.round(t)));
+const borneAngle = (a: number) => Math.round((((a % 360) + 540) % 360) - 180);
+
+function commencerManip(): void {
+  const p = outil.pochoir;
+  if (!p) return;
+  const pts = [...doigts.values()].map((d) => cam.versMonde(d.x, d.y));
+  if (pts.length >= 2) {
+    const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
+    manip = { type: "pince", dist0: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), angle0: Math.atan2(b.y - a.y, b.x - a.x), taille0: p.taille, angleP0: p.angle, cx0: (a.x + b.x) / 2, cy0: (a.y + b.y) / 2, px0: p.x, py0: p.y };
+  } else if (pts.length === 1) {
+    const w = pts[0]!;
+    const c = cam.versEcran(coinPochoir(p).x, coinPochoir(p).y);
+    const d = [...doigts.values()][0]!;
+    manip = Math.hypot(d.x - c.x, d.y - c.y) <= RAYON_POIGNEE * 1.8 ? { type: "poignee" } : { type: "deplacer", dx: p.x - w.x, dy: p.y - w.y };
+  } else manip = undefined;
+}
+
+function appliquerManip(): void {
+  const p = outil.pochoir;
+  if (!p || !manip) return;
+  const pts = [...doigts.values()].map((d) => cam.versMonde(d.x, d.y));
+  if (manip.type === "deplacer" && pts[0]) {
+    p.x = Math.round(pts[0].x + manip.dx);
+    p.y = Math.round(pts[0].y + manip.dy);
+  } else if (manip.type === "poignee" && pts[0]) {
+    const vx = pts[0].x - p.x, vy = pts[0].y - p.y;
+    p.taille = borneTaille(Math.hypot(vx, vy) / DIAGONALE_COIN);
+    p.angle = borneAngle((Math.atan2(vy, vx) * 180) / Math.PI + 45);
+  } else if (manip.type === "pince" && pts.length >= 2) {
+    const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
+    const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    p.taille = borneTaille((manip.taille0 * dist) / manip.dist0);
+    p.angle = borneAngle(manip.angleP0 + ((Math.atan2(b.y - a.y, b.x - a.x) - manip.angle0) * 180) / Math.PI);
+    p.x = Math.round(manip.px0 + (a.x + b.x) / 2 - manip.cx0);
+    p.y = Math.round(manip.py0 + (a.y + b.y) / 2 - manip.cy0);
+  }
+  dessinerSurcouche();
+}
+
+conteneur.addEventListener("pointerdown", (e) => {
+  conteneur.setPointerCapture(e.pointerId);
+  const pos = ecran(e);
+  doigts.set(e.pointerId, pos);
+  if (doigts.size === 2) {
+    // Deuxième doigt : on arrête de peindre (on oublie le trait s'il vient de commencer).
+    if (geste === "peinture") {
+      if (performance.now() - debutPeinture < 250) brouillon.abandonner();
+      else brouillon.finir();
+    }
+    appui = undefined;
+    if (mode === "placer" && outil.pochoir) {
+      geste = "pochoir";
+      commencerManip();
+    } else geste = "camera";
+    return;
+  }
+  if (doigts.size > 2) return;
+  appui = { ...pos, t: performance.now(), bouge: false };
+  if (mode === "explorer" || espace || e.button === 1 || e.button === 2) {
+    geste = "camera";
+  } else if (mode === "placer") {
+    geste = "pochoir";
+    commencerManip();
+  } else if (cam.zoom < 1) {
+    geste = "camera";
+    message("Zoome davantage pour peindre (au moins 1 pixel d'écran par pixel du mur).");
+  } else {
+    geste = "peinture";
+    debutPeinture = performance.now();
+    const w = cam.versMonde(pos.x, pos.y);
+    brouillon.commencer(w.x, w.y, e, outil);
+  }
+});
+
+conteneur.addEventListener("pointermove", (e) => {
+  const avant = doigts.get(e.pointerId);
+  if (!avant) return;
+  const pos = ecran(e);
+  if (appui && Math.hypot(pos.x - appui.x, pos.y - appui.y) > 6) appui.bouge = true;
+  if (geste === "peinture" && doigts.size === 1) {
+    const evts = e.getCoalescedEvents?.() ?? [];
+    for (const ev of evts.length ? evts : [e]) {
+      const s = ecran(ev), w = cam.versMonde(s.x, s.y);
+      brouillon.ajouter(w.x, w.y, ev);
+    }
+    doigts.set(e.pointerId, pos);
+    return;
+  }
+  if (geste === "camera") {
+    if (doigts.size === 1) {
+      cam.deplacer(pos.x - avant.x, pos.y - avant.y);
+    } else if (doigts.size === 2) {
+      const autre = [...doigts.entries()].find(([id]) => id !== e.pointerId)![1];
+      const d0 = Math.hypot(avant.x - autre.x, avant.y - autre.y), d1 = Math.hypot(pos.x - autre.x, pos.y - autre.y);
+      const c0 = { x: (avant.x + autre.x) / 2, y: (avant.y + autre.y) / 2 }, c1 = { x: (pos.x + autre.x) / 2, y: (pos.y + autre.y) / 2 };
+      if (d0 > 0) cam.zoomerVers(d1 / d0, c0.x, c0.y);
+      cam.deplacer(c1.x - c0.x, c1.y - c0.y);
+    }
+    doigts.set(e.pointerId, pos);
+    rafraichir();
+    return;
+  }
+  doigts.set(e.pointerId, pos);
+  if (geste === "pochoir") appliquerManip();
+});
+
+function relacher(e: PointerEvent): void {
+  if (!doigts.has(e.pointerId)) return;
+  doigts.delete(e.pointerId);
+  if (geste === "peinture") {
+    if (e.type === "pointerup") {
+      const s = ecran(e), w = cam.versMonde(s.x, s.y);
+      brouillon.ajouter(w.x, w.y, e);
+    }
+    brouillon.finir();
+  }
+  if (geste === "camera" && mode === "explorer" && appui && !appui.bouge && performance.now() - appui.t < 500 && doigts.size === 0) {
+    choisirGraff(ecran(e));
+  }
+  if (doigts.size === 0) {
+    geste = "aucun";
+    manip = undefined;
+    appui = undefined;
+  } else if (geste === "pochoir") commencerManip();
+}
+conteneur.addEventListener("pointerup", relacher);
+conteneur.addEventListener("pointercancel", relacher);
+conteneur.addEventListener("contextmenu", (e) => e.preventDefault());
+
+conteneur.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    const s = ecran(e);
+    if (mode === "placer" && outil.pochoir) {
+      const p = outil.pochoir;
+      if (e.shiftKey) p.angle = borneAngle(p.angle + Math.sign(e.deltaY) * 5);
+      else p.taille = borneTaille(p.taille * (e.deltaY > 0 ? 0.93 : 1.07));
+      dessinerSurcouche();
+      return;
+    }
+    cam.zoomerVers(Math.exp(-e.deltaY * 0.0015), s.x, s.y);
+    rafraichir();
+  },
+  { passive: false },
+);
+
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && !(e.target instanceof HTMLInputElement)) {
+    espace = true;
+    e.preventDefault();
+  }
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); brouillon.annuler(); }
+  if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); brouillon.retablir(); }
+});
+document.addEventListener("keyup", (e) => {
+  if (e.code === "Space") espace = false;
+});
+
+function choisirGraff(pos: { x: number; y: number }): void {
+  const w = cam.versMonde(pos.x, pos.y);
+  const cle = Math.floor(w.y / P.TAILLE_CELLULE) * 65_536 + Math.floor(w.x / P.TAILLE_CELLULE);
+  selection = [...graffs].reverse().find((g) => cellulesDe.get(g.id)?.has(cle));
+  scene.selectionner(selection, cam);
+  majCarte();
+}
+
+// Tant que le doigt reste appuyé, le brouillon pulvérise sur place.
+function boucle(): void {
+  if (brouillon.dessine) {
+    brouillon.image((sx, sy) => cam.versMonde(sx, sy), ecran);
+    dessinerSurcouche();
+  }
+  requestAnimationFrame(boucle);
+}
+
+// ---------- Barres et outils ----------
+
+function choisirMode(m: Mode): void {
+  mode = m;
+  $("modes").querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.classList.toggle("actif", b.dataset.mode === m));
+  if (m !== "explorer") {
+    selection = undefined;
+    scene.selectionner(undefined, cam);
+    if (cam.zoom < 1) {
+      const c = cam.versMonde(cam.largeurEcran / 2, cam.hauteurEcran / 2);
+      cam.centrerSur(c.x, c.y, 1);
+      rafraichir();
+    }
+  } else $("outils").hidden = true;
+  conteneur.style.cursor = m === "peindre" ? "crosshair" : m === "placer" ? "move" : "grab";
+  majCarte();
+  dessinerSurcouche();
+}
+$("modes").querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => choisirMode(b.dataset.mode as Mode)));
+$("bouton-outils").addEventListener("click", () => {
+  if (mode === "explorer") choisirMode("peindre");
+  $("outils").hidden = !$("outils").hidden;
+});
+
+const choixJoueur = $<HTMLSelectElement>("joueur");
+for (const j of serveur.joueursDeTest()) choixJoueur.add(new Option(j.nom, j.id));
+choixJoueur.value = joueurId;
+choixJoueur.addEventListener("change", () => {
+  joueurId = choixJoueur.value;
+  localStorage.setItem("graffwall-joueur", joueurId);
+  majMur();
+});
+
+// Buse
+const curseurBuse = $<HTMLInputElement>("buse");
+curseurBuse.min = String(P.BUSE_MIN);
+curseurBuse.max = String(P.BUSE_MAX);
+function regleBuse(v: number): void {
+  outil.buse = v;
+  curseurBuse.value = String(v);
+  $("valeur-buse").textContent = `${v} px`;
+}
+curseurBuse.addEventListener("input", () => regleBuse(Number(curseurBuse.value)));
+$("prereglages").querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => regleBuse(Number(b.dataset.buse))));
+regleBuse(outil.buse);
+
+// Couleurs
+const palette = $("palette");
+const couleurLibre = $<HTMLInputElement>("couleur-libre");
+function choisirCouleur(c: string, bouton?: HTMLElement): void {
+  outil.couleur = c;
+  palette.querySelectorAll("button").forEach((b) => b.classList.toggle("actif", b === bouton));
+}
+for (const c of PALETTE) {
+  const b = document.createElement("button");
+  b.style.background = c;
+  b.title = c;
+  if (c === outil.couleur) b.classList.add("actif");
+  b.addEventListener("click", () => choisirCouleur(c, b));
+  palette.append(b);
+}
+couleurLibre.value = outil.couleur;
+couleurLibre.addEventListener("input", () => choisirCouleur(couleurLibre.value));
+
+// Pochoirs
+const listePochoirs = $("pochoirs");
+function icone(id: string | undefined): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = c.height = 56;
+  const ctx = c.getContext("2d")!;
+  const def = id ? trouverPochoir(id) : undefined;
+  if (def) {
+    ctx.scale(0.56, 0.56);
+    ctx.fillStyle = "#eee";
+    ctx.fill(new Path2D(def.chemin(id === "alphabet" ? "A" : undefined)), def.regle);
+  } else {
+    ctx.strokeStyle = "#888";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(28, 28, 18, 0, Math.PI * 2);
+    ctx.moveTo(15, 41);
+    ctx.lineTo(41, 15);
+    ctx.stroke();
+  }
+  return c;
+}
+function boutonPochoir(id: string | undefined, nom: string): void {
+  const b = document.createElement("button");
+  b.append(icone(id), nom);
+  if (!id) b.classList.add("actif");
+  b.addEventListener("click", () => {
+    listePochoirs.querySelectorAll("button").forEach((x) => x.classList.toggle("actif", x === b));
+    $("choix-lettre").hidden = id !== "alphabet";
+    $("mode-placer").hidden = !id;
+    if (!id) {
+      outil.pochoir = undefined;
+      if (mode === "placer") choisirMode("peindre");
+    } else {
+      const c = cam.versMonde(cam.largeurEcran / 2, cam.hauteurEcran / 2);
+      outil.pochoir = {
+        id,
+        lettre: id === "alphabet" ? outil.lettre : undefined,
+        x: Math.round(outil.pochoir?.x ?? c.x),
+        y: Math.round(outil.pochoir?.y ?? c.y),
+        taille: outil.pochoir?.taille ?? 320,
+        angle: outil.pochoir?.angle ?? 0,
+      };
+      choisirMode("placer");
+    }
+    dessinerSurcouche();
+  });
+  listePochoirs.append(b);
+}
+boutonPochoir(undefined, "Aucun");
+for (const p of POCHOIRS) boutonPochoir(p.id, p.nom);
+const choixLettre = $<HTMLSelectElement>("lettre");
+for (const l of LETTRES_ALPHABET) choixLettre.add(new Option(l, l));
+choixLettre.addEventListener("change", () => {
+  outil.lettre = choixLettre.value;
+  if (outil.pochoir?.id === "alphabet") outil.pochoir.lettre = outil.lettre;
+  dessinerSurcouche();
+});
+
+// Brouillon
+$("annuler").addEventListener("click", () => brouillon.annuler());
+$("retablir").addEventListener("click", () => brouillon.retablir());
+$("effacer").addEventListener("click", () => {
+  if (!brouillon.vide && confirm("Effacer tout le brouillon ?")) brouillon.vider();
+});
+
+$("publier").addEventListener("click", async () => {
+  const d = brouillon.donnees();
+  const e = brouillon.empreinte(serveur.limites);
+  if (!d || !e) return;
+  const r = await serveur.publier(joueurId, d, e.cellules);
+  if (r.ok) {
+    brouillon.vider();
+    choisirMode("explorer");
+    majMur();
+    selection = r.graff;
+    scene.selectionner(selection, cam);
+    majCarte();
+    message(`Publié ! Ton graff est protégé ${duree(P.IMMUNITE_DEPART)}. Chaque like prolonge sa protection.`);
+  } else message(r.motif, 7000);
+});
+
+// Votes
+async function voter(sens: "like" | "dislike"): Promise<void> {
+  if (!selection) return;
+  const r = await serveur.voter(joueurId, selection.id, sens);
+  if (!r.ok) message(r.motif);
+  majMur();
+}
+$("like").addEventListener("click", () => voter("like"));
+$("dislike").addEventListener("click", () => voter("dislike"));
+$("fermer-carte").addEventListener("click", () => {
+  selection = undefined;
+  scene.selectionner(undefined, cam);
+  majCarte();
+});
+
+// Horloge de test
+document.querySelectorAll<HTMLButtonElement>("[data-avance]").forEach((b) =>
+  b.addEventListener("click", () => {
+    horloge.avancer(Number(b.dataset.avance));
+    majMur();
+  }),
+);
+$("heure-reelle").addEventListener("click", () => {
+  horloge.remettre();
+  majMur();
+});
+$("vider-mur").addEventListener("click", async () => {
+  if (!confirm("Effacer tous les graffs et remettre les joueurs à zéro ?")) return;
+  await serveur.toutEffacer();
+  selection = undefined;
+  majMur();
+});
+
+// ---------- C'est parti ----------
+
+await brouillon.charger();
+brouillon.positionner(cam);
+majMur();
+majBrouillon();
+rafraichir();
+requestAnimationFrame(boucle);
+
+// Accès pour les tests automatiques.
+(window as unknown as { graffwall: unknown }).graffwall = {
+  cam,
+  serveur,
+  brouillon,
+  enAttente: () => scene.enAttente(),
+  choisirMode,
+  rafraichir,
+  majMur,
+};

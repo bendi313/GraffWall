@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@graff-wall/engine": "*",
-    "@graff-wall/shared": "*"
+    "@graff-wall/shared": "*",
+    "pixi.js": "^8.23.0"
   }
 }

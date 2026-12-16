@@ -1,0 +1,366 @@
+{
+  "_note": "Noms des zones et répartition des surfaces provisoires (point ouvert du cahier des charges).",
+  "id": "main",
+  "largeur": 8192,
+  "hauteur": 8192,
+  "tailleZone": 2048,
+  "zones": [
+    {
+      "id": "z00",
+      "nom": "Tunnel",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "z01",
+      "nom": "Quartier Néon",
+      "x": 2048,
+      "y": 0
+    },
+    {
+      "id": "z02",
+      "nom": "Les Quais",
+      "x": 4096,
+      "y": 0
+    },
+    {
+      "id": "z03",
+      "nom": "Gare de triage",
+      "x": 6144,
+      "y": 0
+    },
+    {
+      "id": "z10",
+      "nom": "Terrain vague",
+      "x": 0,
+      "y": 2048
+    },
+    {
+      "id": "z11",
+      "nom": "Ruelle",
+      "x": 2048,
+      "y": 2048
+    },
+    {
+      "id": "z12",
+      "nom": "Le Pont",
+      "x": 4096,
+      "y": 2048
+    },
+    {
+      "id": "z13",
+      "nom": "Entrepôt",
+      "x": 6144,
+      "y": 2048
+    },
+    {
+      "id": "z20",
+      "nom": "Marché",
+      "x": 0,
+      "y": 4096
+    },
+    {
+      "id": "z21",
+      "nom": "Skatepark",
+      "x": 2048,
+      "y": 4096
+    },
+    {
+      "id": "z22",
+      "nom": "Friche",
+      "x": 4096,
+      "y": 4096
+    },
+    {
+      "id": "z23",
+      "nom": "Métro",
+      "x": 6144,
+      "y": 4096
+    },
+    {
+      "id": "z30",
+      "nom": "Chantier",
+      "x": 0,
+      "y": 6144
+    },
+    {
+      "id": "z31",
+      "nom": "Arrière-cour",
+      "x": 2048,
+      "y": 6144
+    },
+    {
+      "id": "z32",
+      "nom": "Toits",
+      "x": 4096,
+      "y": 6144
+    },
+    {
+      "id": "z33",
+      "nom": "Parking",
+      "x": 6144,
+      "y": 6144
+    }
+  ],
+  "surfaces": [
+    {
+      "x": 0,
+      "y": 0,
+      "largeur": 1024,
+      "hauteur": 2048,
+      "surface": "beton"
+    },
+    {
+      "x": 1024,
+      "y": 0,
+      "largeur": 1024,
+      "hauteur": 2048,
+      "surface": "brique"
+    },
+    {
+      "x": 2048,
+      "y": 0,
+      "largeur": 2048,
+      "hauteur": 1536,
+      "surface": "brique"
+    },
+    {
+      "x": 2048,
+      "y": 1536,
+      "largeur": 2048,
+      "hauteur": 512,
+      "surface": "beton"
+    },
+    {
+      "x": 4096,
+      "y": 0,
+      "largeur": 512,
+      "hauteur": 2048,
+      "surface": "metal"
+    },
+    {
+      "x": 4608,
+      "y": 0,
+      "largeur": 1536,
+      "hauteur": 1024,
+      "surface": "rideau"
+    },
+    {
+      "x": 4608,
+      "y": 1024,
+      "largeur": 1536,
+      "hauteur": 1024,
+      "surface": "beton"
+    },
+    {
+      "x": 6144,
+      "y": 0,
+      "largeur": 1280,
+      "hauteur": 2048,
+      "surface": "rideau"
+    },
+    {
+      "x": 7424,
+      "y": 0,
+      "largeur": 768,
+      "hauteur": 2048,
+      "surface": "metal"
+    },
+    {
+      "x": 0,
+      "y": 2048,
+      "largeur": 2048,
+      "hauteur": 1024,
+      "surface": "beton"
+    },
+    {
+      "x": 0,
+      "y": 3072,
+      "largeur": 2048,
+      "hauteur": 1024,
+      "surface": "brique"
+    },
+    {
+      "x": 2048,
+      "y": 2048,
+      "largeur": 1536,
+      "hauteur": 2048,
+      "surface": "brique"
+    },
+    {
+      "x": 3584,
+      "y": 2048,
+      "largeur": 512,
+      "hauteur": 1024,
+      "surface": "beton"
+    },
+    {
+      "x": 3584,
+      "y": 3072,
+      "largeur": 512,
+      "hauteur": 1024,
+      "surface": "rideau"
+    },
+    {
+      "x": 4096,
+      "y": 2048,
+      "largeur": 512,
+      "hauteur": 2048,
+      "surface": "metal"
+    },
+    {
+      "x": 4608,
+      "y": 2048,
+      "largeur": 1536,
+      "hauteur": 2048,
+      "surface": "rideau"
+    },
+    {
+      "x": 6144,
+      "y": 2048,
+      "largeur": 2048,
+      "hauteur": 1280,
+      "surface": "rideau"
+    },
+    {
+      "x": 6144,
+      "y": 3328,
+      "largeur": 2048,
+      "hauteur": 768,
+      "surface": "metal"
+    },
+    {
+      "x": 0,
+      "y": 4096,
+      "largeur": 1024,
+      "hauteur": 2048,
+      "surface": "beton"
+    },
+    {
+      "x": 1024,
+      "y": 4096,
+      "largeur": 1024,
+      "hauteur": 1024,
+      "surface": "brique"
+    },
+    {
+      "x": 1024,
+      "y": 5120,
+      "largeur": 1024,
+      "hauteur": 1024,
+      "surface": "metal"
+    },
+    {
+      "x": 2048,
+      "y": 4096,
+      "largeur": 1536,
+      "hauteur": 2048,
+      "surface": "brique"
+    },
+    {
+      "x": 3584,
+      "y": 4096,
+      "largeur": 512,
+      "hauteur": 2048,
+      "surface": "beton"
+    },
+    {
+      "x": 4096,
+      "y": 4096,
+      "largeur": 2048,
+      "hauteur": 512,
+      "surface": "metal"
+    },
+    {
+      "x": 4096,
+      "y": 4608,
+      "largeur": 2048,
+      "hauteur": 1536,
+      "surface": "rideau"
+    },
+    {
+      "x": 6144,
+      "y": 4096,
+      "largeur": 1280,
+      "hauteur": 2048,
+      "surface": "rideau"
+    },
+    {
+      "x": 7424,
+      "y": 4096,
+      "largeur": 768,
+      "hauteur": 1024,
+      "surface": "metal"
+    },
+    {
+      "x": 7424,
+      "y": 5120,
+      "largeur": 768,
+      "hauteur": 1024,
+      "surface": "brique"
+    },
+    {
+      "x": 0,
+      "y": 6144,
+      "largeur": 1024,
+      "hauteur": 2048,
+      "surface": "beton"
+    },
+    {
+      "x": 1024,
+      "y": 6144,
+      "largeur": 1024,
+      "hauteur": 2048,
+      "surface": "brique"
+    },
+    {
+      "x": 2048,
+      "y": 6144,
+      "largeur": 2048,
+      "hauteur": 1536,
+      "surface": "brique"
+    },
+    {
+      "x": 2048,
+      "y": 7680,
+      "largeur": 2048,
+      "hauteur": 512,
+      "surface": "beton"
+    },
+    {
+      "x": 4096,
+      "y": 6144,
+      "largeur": 512,
+      "hauteur": 2048,
+      "surface": "metal"
+    },
+    {
+      "x": 4608,
+      "y": 6144,
+      "largeur": 1536,
+      "hauteur": 1024,
+      "surface": "rideau"
+    },
+    {
+      "x": 4608,
+      "y": 7168,
+      "largeur": 1536,
+      "hauteur": 1024,
+      "surface": "beton"
+    },
+    {
+      "x": 6144,
+      "y": 6144,
+      "largeur": 1280,
+      "hauteur": 2048,
+      "surface": "rideau"
+    },
+    {
+      "x": 7424,
+      "y": 6144,
+      "largeur": 768,
+      "hauteur": 2048,
+      "surface": "metal"
+    }
+  ]
+}

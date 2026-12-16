@@ -13,22 +13,15 @@ import {
   type CanvasLike,
   type IdSurface,
   type PeintreTrace,
-  type Plateforme,
   type PochoirPose,
   type Surface,
   type Trace,
 } from "@graff-wall/engine";
 import { PARAMETRES_PAR_DEFAUT as P } from "@graff-wall/shared";
+import { plateformeNavigateur } from "../commun/plateforme.js";
+import { calculerPression } from "../commun/saisie.js";
 
-const plateforme: Plateforme = {
-  creerCanvas: (l, h) => {
-    const c = document.createElement("canvas");
-    c.width = l;
-    c.height = h;
-    return c;
-  },
-  creerChemin: (d) => new Path2D(d),
-};
+const plateforme = plateformeNavigateur;
 
 const TAILLE = P.TAILLE_MAX_GRAFF;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -231,31 +224,12 @@ function position(e: PointerEvent): { x: number; y: number } {
   return { x: Math.max(0, Math.min(TAILLE, Math.round(x))), y: Math.max(0, Math.min(TAILLE, Math.round(y))) };
 }
 
-/**
- * Pression de 0 à 255 : celle du stylet s'il y en a une, sinon déduite de la
- * vitesse (un geste lent dépose plus) et de la durée d'appui (montée en
- * pression au début du geste).
- */
-function pression(e: PointerEvent, g: GesteEnCours, x: number, y: number, t: number): number {
-  let base: number;
-  if (e.pointerType === "pen" && e.pressure > 0) {
-    base = e.pressure;
-  } else {
-    const dt = Math.max(1, t - g.dernier.t);
-    const vitesse = Math.hypot(x - g.dernier.x, y - g.dernier.y) / dt;
-    base = Math.max(0.35, Math.min(1, 1 - vitesse / 2.5));
-  }
-  g.pressionLissee = g.pressionLissee * 0.7 + base * 0.3;
-  const montee = Math.min(1, 0.55 + t / 250);
-  return Math.round(Math.max(0, Math.min(1, g.pressionLissee * montee)) * 255);
-}
-
 function ajouterPoint(e: PointerEvent, g: GesteEnCours): void {
   const { x, y } = position(e);
   const t = Math.round(performance.now() - g.debut);
   if (t <= g.dernier.t && x === g.dernier.x && y === g.dernier.y) return;
   if (g.trace.points.length >= P.POINTS_MAX_GRAFF) return;
-  g.trace.points.push({ x, y, t, p: pression(e, g, x, y, t) });
+  g.trace.points.push({ x, y, t, p: calculerPression(e, g, x, y, t) });
   g.dernier = { x, y, t };
   g.aBouge = true;
 }
