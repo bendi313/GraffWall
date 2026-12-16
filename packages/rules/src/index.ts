@@ -1,3 +1,8 @@
-// Règles du jeu : immunité, dislikes, usure, encre, cellules, bombes.
-// Fonctions pures, utilisées à l'identique par le client et le serveur (étape 2).
-export {};
+// Règles du jeu : fonctions pures, utilisées à l'identique par le client et le serveur.
+export * from "./geometrie.js";
+export * from "./empreinte.js";
+export * from "./immunite.js";
+export * from "./usure.js";
+export * from "./encre.js";
+export * from "./bombes.js";
+export * from "./moderation.js";

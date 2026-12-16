@@ -2,7 +2,7 @@
 // Chaque pochoir est une forme dans un carré de 100 × 100 : l'intérieur de la
 // forme est la découpe, là où la peinture passe.
 
-import { mulberry32 } from "./prng.js";
+import { mulberry32 } from "@graff-wall/shared";
 
 export type RegleRemplissage = "nonzero" | "evenodd";
 

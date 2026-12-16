@@ -5,32 +5,28 @@
 // accumule la peinture, aller vite l'étale finement. Quand une petite case
 // reçoit trop de peinture, une coulure part vers le bas.
 
+import { gauss, melangerGraines, mulberry32, type Aleatoire } from "@graff-wall/shared";
+import { GEOMETRIE, Peinture, type Coulure } from "@graff-wall/rules";
 import { hexVersRgb } from "./couleurs.js";
 import { trouverPochoir } from "./pochoirs.js";
-import { gauss, melangerGraines, mulberry32, type Aleatoire } from "./prng.js";
 import { contexte, type CanvasLike, type Ctx2D, type Graff, type Plateforme, type PochoirPose, type Trace } from "./types.js";
 
-/** Réglages du rendu (aspect visuel, pas règles du jeu). */
+/** Réglages de l'aspect du spray (la géométrie, elle, est dans @graff-wall/rules). */
 export const RENDU = {
-  /** Écart maximal pris en compte entre deux points, en ms. */
-  DT_MAX: 40,
-  /** Espacement des tampons le long du geste, en fraction du rayon. */
-  PAS_TAMPON: 0.25,
   /** Opacité du halo doux par ms de pulvérisation à pleine pression. */
   HALO_PAR_MS: 0.03,
   HALO_MAX: 0.35,
+  /** Rayon du halo, en rayons de buse. */
+  HALO_RAYON: 1.2,
   /** Gouttelettes par ms à pleine pression, pour une buse de 10 px de rayon. */
   GOUTTES_PAR_MS: 7,
   GOUTTES_MAX_PAR_TAMPON: 900,
-  /** Taille des cases d'accumulation pour les coulures, en px. */
-  CASE_ACCUMULATION: 6,
-  /** Peinture accumulée (ms × pression) dans une case avant une coulure. */
-  SEUIL_COULURE: 380,
 };
 
 /** Dessine des graffs complets et prépare le dessin progressif d'un tracé. */
 export class RenduGraff {
-  private readonly accumulation = new Map<number, number>();
+  /** @internal */
+  readonly peinture: Peinture;
   private readonly halos = new Map<string, CanvasLike>();
   private readonly chemins = new Map<string, Path2D>();
   private nbTraces = 0;
@@ -38,7 +34,9 @@ export class RenduGraff {
   constructor(
     private readonly graine: number,
     private readonly plateforme: Plateforme,
-  ) {}
+  ) {
+    this.peinture = new Peinture(graine);
+  }
 
   /** Dessine un graff entier, à l'échelle voulue (1 par défaut, 4 ou 8 pour les tirages). */
   static dessiner(ctx: Ctx2D, graff: Graff, plateforme: Plateforme, echelle = 1): void {
@@ -86,19 +84,6 @@ export class RenduGraff {
     }
     return { chemin, regle: def.regle };
   }
-
-  /** @internal Ajoute de la peinture dans une case ; renvoie vrai si elle doit couler. */
-  accumuler(x: number, y: number, quantite: number): boolean {
-    const t = RENDU.CASE_ACCUMULATION;
-    const cle = Math.floor(x / t) * 100_003 + Math.floor(y / t);
-    const total = (this.accumulation.get(cle) ?? 0) + quantite;
-    if (total >= RENDU.SEUIL_COULURE) {
-      this.accumulation.set(cle, 0);
-      return true;
-    }
-    this.accumulation.set(cle, total);
-    return false;
-  }
 }
 
 /** Peint un tracé, en une fois ou au fur et à mesure qu'il s'allonge. */
@@ -120,11 +105,14 @@ export class PeintreTrace {
     if (this.suivant >= pts.length) return;
     ctx.save();
     if (this.trace.pochoir) this.decouper(ctx, this.trace.pochoir);
-    for (; this.suivant < pts.length; this.suivant++) {
-      const a = pts[this.suivant - 1]!;
-      const b = pts[this.suivant]!;
-      this.segment(ctx, a.x, a.y, b.x, b.y, Math.min(Math.max(b.t - a.t, 0), RENDU.DT_MAX), b.p / 255);
-    }
+    this.rendu.peinture.parcourir(
+      pts,
+      this.suivant,
+      this.trace.buse,
+      (x, y, rayon, depot) => this.tampon(ctx, x, y, rayon, depot),
+      (c) => this.coulure(ctx, c),
+    );
+    this.suivant = pts.length;
     ctx.restore();
   }
 
@@ -140,26 +128,13 @@ export class PeintreTrace {
     ctx.setTransform(m);
   }
 
-  private segment(ctx: Ctx2D, ax: number, ay: number, bx: number, by: number, dt: number, pression: number): void {
-    const depot = dt * pression;
-    if (depot <= 0) return;
-    const rayon = Math.max(this.trace.buse / 2, 1);
-    const longueur = Math.hypot(bx - ax, by - ay);
-    const nb = Math.max(1, Math.min(200, Math.ceil(longueur / (rayon * RENDU.PAS_TAMPON))));
-    const parTampon = depot / nb;
-    for (let k = 0; k < nb; k++) {
-      const u = (k + 0.5) / nb;
-      this.tampon(ctx, ax + (bx - ax) * u, ay + (by - ay) * u, rayon, parTampon);
-    }
-  }
-
   private tampon(ctx: Ctx2D, x: number, y: number, rayon: number, depot: number): void {
     const alea = this.alea;
     const [r, g, b] = this.rgb;
 
     // Halo doux : le voile de peinture fine autour du jet.
     ctx.globalAlpha = Math.min(RENDU.HALO_MAX, depot * RENDU.HALO_PAR_MS);
-    const rh = rayon * 1.2;
+    const rh = rayon * RENDU.HALO_RAYON;
     ctx.drawImage(this.rendu.halo(this.trace.couleur) as unknown as CanvasImageSource, x - rh, y - rh, rh * 2, rh * 2);
 
     // Gouttelettes : plus nombreuses au centre, de taille et d'opacité variables.
@@ -172,7 +147,8 @@ export class PeintreTrace {
       const lots: number[][] = [[], [], []];
       for (let i = 0; i < n; i++) {
         const angle = alea() * Math.PI * 2;
-        const dist = rayon * Math.min(2, Math.abs(gauss(alea)) * 0.5);
+        // Toujours à moins de GOUTTE_DISTANCE_MAX rayons, plus dense au centre.
+        const dist = rayon * GEOMETRIE.GOUTTE_DISTANCE_MAX * (1 - Math.exp(-0.47 * Math.abs(gauss(alea))));
         const rg = taille * (0.5 + alea() * alea() * 2.2);
         lots[Math.floor(alea() * 3)]!.push(x + Math.cos(angle) * dist, y + Math.sin(angle) * dist, rg);
       }
@@ -190,21 +166,13 @@ export class PeintreTrace {
         ctx.fill();
       });
     }
-
-    // Coulure si la peinture s'accumule au même endroit.
-    if (this.rendu.accumuler(x, y, depot)) this.coulure(ctx, x, y, rayon);
   }
 
-  private coulure(ctx: Ctx2D, x: number, y: number, rayon: number): void {
-    const alea = this.alea;
+  private coulure(ctx: Ctx2D, c: Coulure): void {
     const [r, g, b] = this.rgb;
-    const largeur = Math.min(6, Math.max(1.4, rayon * 0.09)) * (0.7 + alea() * 0.6);
-    const longueur = 12 + rayon * (0.8 + alea() * 2.5) + alea() * 60;
-    const x0 = x + (alea() - 0.5) * rayon * 0.6;
-    const y0 = y + rayon * 0.15;
-    const derive = (alea() - 0.5) * largeur * 1.5;
-    const x1 = x0 + derive;
-    const y1 = y0 + longueur;
+    const { x0, y0, x1, y1, largeur } = c;
+    const derive = x1 - x0;
+    const longueur = y1 - y0;
     ctx.globalAlpha = 0.92;
     ctx.fillStyle = `rgb(${r},${g},${b})`;
     ctx.beginPath();

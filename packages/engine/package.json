@@ -6,7 +6,8 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
-    "@graff-wall/shared": "*"
+    "@graff-wall/shared": "*",
+    "@graff-wall/rules": "*"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",

@@ -27,6 +27,8 @@ const defauts = {
   ENCRE_MAX: 100,
   PX2_PAR_UNITE_ENCRE: 1000,
   RECHARGE_ENCRE: 60 * MINUTE,
+  /** Rester immobile pendant cette durée, à pleine pression, coûte un disque de la buse. */
+  ENCRE_DUREE_SUR_PLACE: 1000,
 
   // Graffs et mur (tailles en pixels du mur)
   TAILLE_MAX_GRAFF: 1024,

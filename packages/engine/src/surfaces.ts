@@ -4,7 +4,7 @@
 // - `relief` : ombres, joints et reflets, dessinés par-dessus la peinture,
 //   pour que la peinture épouse la matière du mur.
 
-import { mulberry32, type Aleatoire } from "./prng.js";
+import { mulberry32, type Aleatoire } from "@graff-wall/shared";
 import { contexte, type CanvasLike, type Plateforme } from "./types.js";
 
 export const TAILLE_TEXTURE = 512;
