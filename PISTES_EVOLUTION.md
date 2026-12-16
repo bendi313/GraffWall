@@ -267,6 +267,20 @@ Chaque joueur garde pour toujours la galerie de tous ses graffs, même effacés 
 - Une page profil publique `/@pseudo` affiche les graffs publics, les graffs à la une, le crew et les badges.
 - Proposition de phase : galerie avec visibilité en V1.5 (elle demande des comptes membres), republication dans la même phase. Les tracés doivent être archivés dès le MVP, sinon les premiers graffs effacés seront perdus.
 
+## Idées à étudier
+
+Idées proposées par l'utilisateur après le cahier V1, pas encore décidées ni placées dans une phase.
+
+### Coopération entre artistes (idée du 16 décembre 2026)
+
+Un joueur propose à l'auteur d'un graff une amélioration de ce graff. L'auteur la regarde et choisit :
+
+- **l'accepter sur le mur** : la version améliorée remplace l'original à sa place, signée par les deux ;
+- **l'accepter dans sa galerie seulement** : la version améliorée rejoint la galerie de l'auteur (et celle du contributeur), sans toucher au mur ;
+- **la refuser** : rien ne change, le contributeur garde son essai dans sa galerie privée.
+
+Points à trancher : coût pour le contributeur (une bombe ? de l'encre seulement pour ses tracés ?), sort des likes et de l'immunité de l'original (la règle de la republication dit : pas de transfert), délai de réponse de l'auteur, limite de propositions par graff pour éviter le harcèlement, modération de la proposition. Proche de la republication (V1.5) et du graff collectif (V2), dont elle peut réutiliser le socle : brouillon partant des tracés d'origine, signature à plusieurs (`graff_auteurs`).
+
 ## Décisions à prendre
 
 Ces points sont à trancher ensemble avant de mettre à jour le cahier des charges V1. Les deux premiers concernent le MVP et sont les plus urgents.

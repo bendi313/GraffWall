@@ -3,7 +3,8 @@
 // client et par le serveur, à partir des seuls tracés.
 
 import type { Graff, Parametres, PochoirPose } from "@graff-wall/shared";
-import { boiteCoulure, coulureMax, emprise, GEOMETRIE, Peinture, rayonBuse, type Coulure } from "./geometrie.js";
+import { MASQUES_POCHOIRS, COTE_MASQUE } from "./masques-pochoirs.js";
+import { boiteCoulure, coulureMax, emprise, Peinture, rayonBuse, type Coulure } from "./geometrie.js";
 
 export interface Empreinte {
   /** Cases touchées, en coordonnées du mur, clé = cy × 65 536 + cx, triées. */
@@ -95,16 +96,12 @@ export function calculerEmpreinte(
     listeCentres.length = 0;
     const rayon = rayonBuse(t.buse);
 
-    // Surface pulvérisée : la largeur de la buse sur le chemin parcouru,
-    // plus un disque de buse par ENCRE_DUREE_SUR_PLACE de pulvérisation.
+    // Surface pulvérisée : la largeur de la buse sur le chemin parcouru, plus
+    // un disque de buse par ENCRE_DUREE_SUR_PLACE de pulvérisation. Avec un
+    // pochoir, seule la part du jet qui traverse la découpe est comptée.
     const pts = t.points;
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1]!, b = pts[i]!;
-      const dt = Math.min(Math.max(b.t - a.t, 0), GEOMETRIE.DT_MAX);
-      const depot = (dt * b.p) / 255;
-      if (depot <= 0) continue;
-      surface += t.buse * Math.hypot(b.x - a.x, b.y - a.y) + (Math.PI * rayon * rayon * depot) / P.ENCRE_DUREE_SUR_PLACE;
-    }
+    const disque = Math.PI * rayon * rayon;
+    const part = t.pochoir ? partDecoupe(t.pochoir) : () => 1;
 
     // Cases des centres des tampons, et cases des coulures.
     const marquerCoulure = (c: Coulure) => {
@@ -117,7 +114,8 @@ export function calculerEmpreinte(
       pts,
       1,
       t.buse,
-      (x, y) => {
+      (x, y, _r, depot, chemin) => {
+        surface += (t.buse * chemin + (disque * depot) / P.ENCRE_DUREE_SUR_PLACE) * part(x, y);
         const i = (Math.floor((origine.y + y) / S) - gy0) * L + (Math.floor((origine.x + x) / S) - gx0);
         if (!centres[i]) {
           centres[i] = 1;
@@ -176,4 +174,44 @@ function limiterAuPochoir(
       if (Math.abs(u) > demi || Math.abs(v) > demi) masque[i] = 0;
     }
   }
+}
+
+const masquesDecodes = new Map<string, Uint8Array>();
+function masque(pose: PochoirPose): Uint8Array | undefined {
+  const cle = pose.id === "alphabet" ? `alphabet:${(pose.lettre ?? "A").toUpperCase()}` : pose.id;
+  let m = masquesDecodes.get(cle);
+  if (!m) {
+    const b64 = MASQUES_POCHOIRS[cle];
+    if (!b64) return undefined;
+    const bin = atob(b64);
+    m = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) m[i] = bin.charCodeAt(i);
+    masquesDecodes.set(cle, m);
+  }
+  return m;
+}
+
+/**
+ * Part (0 à 1) de la peinture qui traverse la découpe d'un pochoir, au point
+ * (x, y) relatif au graff. Pochoir inconnu : tout est compté.
+ */
+function partDecoupe(pose: PochoirPose): (x: number, y: number) => number {
+  const m = masque(pose);
+  if (!m) return () => 1;
+  const a = (-pose.angle * Math.PI) / 180;
+  const cos = Math.cos(a), sin = Math.sin(a);
+  const echelle = COTE_MASQUE / pose.taille;
+  const N = COTE_MASQUE;
+  return (x, y) => {
+    const dx = x - pose.x, dy = y - pose.y;
+    // Position dans la carte, en cases (centre de case à +0,5).
+    const u = (dx * cos - dy * sin) * echelle + N / 2 - 0.5;
+    const v = (dx * sin + dy * cos) * echelle + N / 2 - 0.5;
+    const u0 = Math.floor(u), v0 = Math.floor(v);
+    const fu = u - u0, fv = v - v0;
+    const val = (i: number, j: number) => (i < 0 || j < 0 || i >= N || j >= N ? 0 : m[j * N + i]!);
+    const haut = val(u0, v0) * (1 - fu) + val(u0 + 1, v0) * fu;
+    const bas = val(u0, v0 + 1) * (1 - fu) + val(u0 + 1, v0 + 1) * fu;
+    return (haut * (1 - fv) + bas * fv) / 255;
+  };
 }

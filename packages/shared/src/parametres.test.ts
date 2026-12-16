@@ -3,7 +3,7 @@ import { assemblerParametres, PARAMETRES_PAR_DEFAUT } from "./parametres.js";
 
 describe("assemblerParametres", () => {
   it("garde les valeurs de lancement sans réglage", () => {
-    expect(assemblerParametres().IMMUNITE_DEPART).toBe(2 * 3_600_000);
+    expect(assemblerParametres().IMMUNITE_DEPART).toBe(6 * 3_600_000);
   });
 
   it("le réglage du mur l'emporte sur le réglage global", () => {

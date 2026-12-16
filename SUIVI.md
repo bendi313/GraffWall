@@ -10,9 +10,8 @@ Le cahier des charges V1 est fixé (`CAHIER_DES_CHARGES_V1.md`), avec toutes les
 
 ## En attente de moi
 
-- [ ] Valider le coût en encre : largeur de la buse × chemin parcouru, plus un disque de buse par seconde passée immobile (exemple : un trait de 500 px avec une buse moyenne de 20 coûte environ 10 unités sur 100)
-- [ ] Valider : quand le plafond de bombes du jour est atteint, les 10 likes suivants sont « perdus » pour les bombes (ils comptent toujours pour l'immunité)
-- [ ] Essayer le bac à sable sur mon téléphone, à la maison (au bureau, le réseau bloque) : geste au doigt, pincement des pochoirs à deux doigts
+- [ ] Double-cliquer `Mettre en ligne.bat` (connexion à Cloudflare la première fois), puis ouvrir l'adresse en .pages.dev sur mon téléphone, suivie de /bac-a-sable/ : geste au doigt, pincement des pochoirs
+- [ ] Valider le coût en encre : largeur de la buse × chemin parcouru, plus un disque de buse par seconde passée immobile (un trait de 500 px avec une buse moyenne coûte environ 10 unités sur 100)
 - [ ] Travailler le visuel avec Claude : style des pochoirs, rendu des surfaces, interface, logo
 - [ ] Trouver 15 à 20 testeurs pour le test fermé Google Play (V1.5)
 

@@ -84,13 +84,13 @@ Le MVP prouve une seule chose : des inconnus reviennent peindre et liker sur un 
 
 ## Règles du jeu
 
-Tout graff naît avec 2 h d'immunité de départ, chaque like la prolonge, et un graff sans activité s'estompe puis disparaît. Les états sont calculés à partir de dates stockées, jamais par une tâche planifiée : le client et le serveur appliquent les mêmes fonctions.
+Tout graff naît avec 6 h d'immunité de départ, chaque like la prolonge, et un graff sans activité s'estompe puis disparaît. Les états sont calculés à partir de dates stockées, jamais par une tâche planifiée : le client et le serveur appliquent les mêmes fonctions.
 
 ### Paramètres (valeurs de lancement)
 
 | Paramètre | Valeur | Rôle |
 | --- | --- | --- |
-| IMMUNITE\_DEPART | 2 h | Protection d'un graff à sa publication. |
+| IMMUNITE\_DEPART | 6 h | Protection d'un graff à sa publication. |
 | IMMUNITE\_PAR\_LIKE\_MEMBRE | 30 min | Prolongation par like d'un compte. |
 | IMMUNITE\_PAR\_LIKE\_VISITEUR | 10 min | Prolongation par like d'un visiteur. |
 | IMMUNITE\_RESTANTE\_MAX | 72 h | Plafond de l'immunité restante à tout instant. |
@@ -439,7 +439,7 @@ Un visiteur ou un compte sort de la validation après NB\_GRAFFS\_CONFIANCE graf
 - Pendant l'attente, l'auteur voit son graff normalement, avec le badge « En attente de validation ».
 - Les autres joueurs voient une bâche de chantier sur l'emplacement, sans le contenu. C'est fidèle à l'esprit de la rue et ça montre que l'endroit est pris.
 - Les cellules sous la bâche sont réservées : personne ne peut peindre dessus pendant l'attente.
-- L'immunité de départ (2 h) démarre à la validation, pas à la publication.
+- L'immunité de départ (6 h) démarre à la validation, pas à la publication.
 
 ### Le vote des modérateurs
 
@@ -767,7 +767,7 @@ Le MVP est terminé quand chaque point ci-dessous est vérifié, sur ordinateur 
 - [ ] Les 10 pochoirs se placent, se redimensionnent, pivotent, et la peinture ne déborde jamais.
 - [ ] Le brouillon survit à un rechargement de la page.
 - [ ] Publier un graff le fait apparaître chez un autre visiteur de la zone en moins de 2 s.
-- [ ] Un graff publié est protégé 2 h. Impossible de peindre sur ses cellules, côté client comme côté serveur.
+- [ ] Un graff publié est protégé 6 h. Impossible de peindre sur ses cellules, côté client comme côté serveur.
 - [ ] Un like prolonge l'immunité selon la formule, avec le plafond de 72 h restantes.
 - [ ] Un graff sans like s'estompe selon la formule puis disparaît, et ce qui était dessous réapparaît.
 - [ ] La jauge d'encre bloque une publication trop coûteuse et se recharge en 60 min.
@@ -778,7 +778,7 @@ Le MVP est terminé quand chaque point ci-dessous est vérifié, sur ordinateur 
 - [ ] Les fonctions de `packages/rules` ont des tests unitaires qui couvrent chaque formule.
 - [ ] Le site s'installe comme PWA sur Android et iPhone.
 - [ ] Une journée de test à 20 joueurs reste dans les quotas gratuits de Cloudflare.
-- [ ] Un dislike retire la moitié du gain d'un like, sans jamais toucher aux 2 h d'immunité de départ.
+- [ ] Un dislike retire la moitié du gain d'un like, sans jamais toucher aux 6 h d'immunité de départ.
 - [ ] Le fil montre d'abord les graffs de moins de 24 h les moins vus, jamais les siens ni ceux déjà votés.
 - [ ] Depuis le fil, like, dislike, signalement et « Voir sur le mur » fonctionnent en un geste.
 - [ ] Le graff d'un visiteur apparaît sous bâche pour les autres et en clair pour son auteur, et ses cellules sont réservées.
@@ -832,5 +832,10 @@ Le MVP est terminé quand chaque point ci-dessous est vérifié, sur ordinateur 
 | 2026-12-16 | Dépôt GitHub public : les aperçus du mur (GitHub Actions) restent gratuits sans limite, et le projet pourra être montré à d'autres. Un dépôt public peut redevenir privé plus tard, mais ce qui a été publié a pu être copié entre-temps. |
 | 2026-12-16 | Pochoirs du bac à sable : poignée dans le coin du carton pour agrandir, rapetisser et tourner, pincement à deux doigts sur téléphone. Plus de pochoirs : au catalogue complet de la V1.5, dessinés pendant le travail sur le visuel. |
 | 2026-12-16 | Étape 2 : la géométrie du spray (position des jets, accumulation, coulures) est dans `packages/rules`, utilisée à l'identique par le moteur de dessin et par le serveur. Le serveur calcule ainsi, sans dessiner, les cases touchées par un graff (coulures et pochoirs compris) et la surface pulvérisée. Un test dessine des graffs variés et vérifie qu'aucun pixel peint ne sort des cases calculées. Ce calcul est prudent : environ la moitié des cases réservées reçoivent réellement de la peinture. |
-| 2026-12-16 | Choix provisoires, à valider par l'utilisateur : (1) coût en encre = largeur de la buse × chemin parcouru + un disque de buse par seconde de pulvérisation sur place (paramètre ENCRE_DUREE_SUR_PLACE = 1 000 ms) ; la peinture tombée sur le carton d'un pochoir est comptée. (2) Une tranche de 10 likes qui tombe sur un plafond (2 bombes gagnées par jour, stock de 3) est consommée sans donner de bombe. |
+| 2026-12-16 | Choix provisoires, à valider par l'utilisateur : (1) coût en encre = largeur de la buse × chemin parcouru + un disque de buse par seconde de pulvérisation sur place (paramètre ENCRE_DUREE_SUR_PLACE = 1 000 ms). (2) Une tranche de 10 likes qui tombe sur un plafond (2 bombes gagnées par jour, stock de 3) est consommée sans donner de bombe. |
 | 2026-12-16 | Vérifier un graff de 20 000 points prend 4 à 9 ms sur le PC de développement, près de la limite de 10 ms d'un Worker gratuit. À l'étape 4, la vérification sera faite dans le Durable Object de la zone si sa limite de calcul est plus large (à vérifier sur la page officielle), sinon le calcul sera optimisé. |
+| 2026-12-16 | Immunité de départ portée de 2 h à 6 h (IMMUNITE\_DEPART), pour ne pas frustrer les joueurs. |
+| 2026-12-16 | Avec un pochoir, seule la peinture qui atteint le mur (dans la découpe) coûte de l'encre, pas celle tombée sur le carton. Le serveur le calcule grâce à une carte de découpe de 32 × 32 par pochoir, générée à partir des formes (`packages/rules/src/masques-pochoirs.ts`). |
+| 2026-12-16 | Plafond des bombes gagnées confirmé : une tranche de 10 likes qui tombe sur le plafond ne donne pas de bombe. Le nombre de likes par bombe (BOMBE\_PAR\_LIKES) augmentera avec le nombre de joueurs : large au début, plus strict ensuite. |
+| 2026-12-16 | Enregistrements git signés avec l'adresse anonyme GitHub de l'utilisateur (compte bendi313), pas son adresse personnelle. |
+| 2026-12-16 | Mise en ligne du site par `Mettre en ligne.bat` (Cloudflare Pages), pour essayer sur téléphone sans dépendre du wifi local. |

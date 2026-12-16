@@ -112,3 +112,12 @@ describe("surfaces", () => {
     }
   });
 });
+
+describe("cartes de découpe des pochoirs", () => {
+  it("le fichier des règles est à jour avec les formes des pochoirs", async () => {
+    const { fichierMasques } = await import("../outils/masques.js");
+    const { readFileSync } = await import("node:fs");
+    const actuel = readFileSync(new URL("../../rules/src/masques-pochoirs.ts", import.meta.url), "utf8");
+    expect(actuel.replace(/\r\n/g, "\n"), "relancer : npx tsx outils/generer-masques.ts").toBe(fichierMasques());
+  });
+});

@@ -83,14 +83,15 @@ export class Peinture {
 
   /**
    * Parcourt les segments d'un tracé à partir du point `debut` (au moins 1).
-   * Pour chaque tampon, appelle `surTampon`, puis `surCoulure` si la peinture
+   * Pour chaque tampon, appelle `surTampon` (avec le dépôt et la longueur de
+   * chemin qu'il représente), puis `surCoulure` si la peinture
    * accumulée à cet endroit déborde.
    */
   parcourir(
     points: readonly Point[],
     debut: number,
     buse: number,
-    surTampon: (x: number, y: number, rayon: number, depot: number) => void,
+    surTampon: (x: number, y: number, rayon: number, depot: number, chemin: number) => void,
     surCoulure?: (c: Coulure) => void,
   ): void {
     const rayon = rayonBuse(buse);
@@ -105,11 +106,12 @@ export class Peinture {
       const longueur = Math.hypot(b.x - a.x, b.y - a.y);
       const nb = Math.max(1, Math.min(GEOMETRIE.TAMPONS_MAX_SEGMENT, Math.ceil(longueur / pas)));
       const parTampon = depot / nb;
+      const cheminTampon = longueur / nb;
       for (let k = 0; k < nb; k++) {
         const u = (k + 0.5) / nb;
         const x = a.x + (b.x - a.x) * u;
         const y = a.y + (b.y - a.y) * u;
-        surTampon(x, y, rayon, parTampon);
+        surTampon(x, y, rayon, parTampon, cheminTampon);
         const cle = Math.floor(x / t) * 100_003 + Math.floor(y / t);
         const total = (this.accumulation.get(cle) ?? 0) + parTampon;
         if (total >= GEOMETRIE.SEUIL_COULURE) {

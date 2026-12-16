@@ -6,24 +6,26 @@ import { debutUsure, estEfface, opacite } from "./usure.js";
 const P = assemblerParametres();
 const MIN = 60_000, H = 60 * MIN;
 const T0 = Date.UTC(2027, 0, 10, 12);
+const D = P.IMMUNITE_DEPART; // immunité de départ (6 h)
 
 const neuf = (): EtatVotes => ({ afficheLe: T0, immunityEnd: immuniteDeDepart(T0, P), dernierLike: null, usureAvancee: 0 });
 
 describe("immunité", () => {
-  it("un graff naît avec 2 h d'immunité", () => {
+  it("un graff naît avec 6 h d'immunité", () => {
     const e = neuf();
-    expect(e.immunityEnd).toBe(T0 + 2 * H);
-    expect(estImmunise(e.immunityEnd, T0 + 2 * H - 1)).toBe(true);
-    expect(estImmunise(e.immunityEnd, T0 + 2 * H)).toBe(false);
+    expect(D).toBe(6 * H);
+    expect(e.immunityEnd).toBe(T0 + D);
+    expect(estImmunise(e.immunityEnd, T0 + D - 1)).toBe(true);
+    expect(estImmunise(e.immunityEnd, T0 + D)).toBe(false);
   });
 
   it("un like de visiteur ajoute 10 min, un like de membre 30 min", () => {
-    expect(appliquerLike(neuf(), T0 + H, "visiteur", P).immunityEnd).toBe(T0 + 2 * H + 10 * MIN);
-    expect(appliquerLike(neuf(), T0 + H, "membre", P).immunityEnd).toBe(T0 + 2 * H + 30 * MIN);
+    expect(appliquerLike(neuf(), T0 + H, "visiteur", P).immunityEnd).toBe(T0 + D + 10 * MIN);
+    expect(appliquerLike(neuf(), T0 + H, "membre", P).immunityEnd).toBe(T0 + D + 30 * MIN);
   });
 
   it("un like après la fin de l'immunité repart de maintenant", () => {
-    const now = T0 + 5 * H;
+    const now = T0 + 8 * H;
     expect(appliquerLike(neuf(), now, "visiteur", P).immunityEnd).toBe(now + 10 * MIN);
   });
 
@@ -45,15 +47,15 @@ describe("dislikes", () => {
     let e = neuf();
     for (let i = 0; i < 6; i++) e = appliquerLike(e, T0, "visiteur", P); // +60 min
     e = appliquerDislike(e, T0, "visiteur", P);
-    expect(e.immunityEnd).toBe(T0 + 2 * H + 55 * MIN);
+    expect(e.immunityEnd).toBe(T0 + D + 55 * MIN);
     e = appliquerDislike(e, T0, "membre", P);
-    expect(e.immunityEnd).toBe(T0 + 2 * H + 40 * MIN);
+    expect(e.immunityEnd).toBe(T0 + D + 40 * MIN);
   });
 
-  it("ne touchent jamais aux 2 h d'immunité de départ", () => {
+  it("ne touchent jamais aux 6 h d'immunité de départ", () => {
     let e = neuf();
     for (let i = 0; i < 50; i++) e = appliquerDislike(e, T0 + MIN, "membre", P);
-    expect(e.immunityEnd).toBe(T0 + 2 * H);
+    expect(e.immunityEnd).toBe(T0 + D);
   });
 
   it("après l'immunité, avancent l'usure de la même durée, et un like l'annule", () => {

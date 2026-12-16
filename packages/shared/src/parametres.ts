@@ -12,7 +12,7 @@ const JOUR = 24 * HEURE;
 
 const defauts = {
   // Immunité (durées en millisecondes)
-  IMMUNITE_DEPART: 2 * HEURE,
+  IMMUNITE_DEPART: 6 * HEURE, // 2 h au cahier initial, porté à 6 h le 16/12/2026
   IMMUNITE_PAR_LIKE_MEMBRE: 30 * MINUTE,
   IMMUNITE_PAR_LIKE_VISITEUR: 10 * MINUTE,
   IMMUNITE_RESTANTE_MAX: 72 * HEURE,

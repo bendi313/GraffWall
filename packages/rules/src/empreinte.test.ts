@@ -74,3 +74,23 @@ describe("cases touchées", () => {
     }
   });
 });
+
+describe("encre et pochoirs", () => {
+  it("seule la peinture qui traverse la découpe est comptée", () => {
+    const libre = trait(0, 1000, 300, 2000, 40);
+    const avecCarre = trait(0, 1000, 300, 2000, 40);
+    // Un carré de 200 px (découpe de 176 px) traversé par un trait de 1 000 px : environ 17,6 % du coût.
+    avecCarre.traces[0]!.pochoir = { id: "carre", x: 500, y: 300, taille: 200, angle: 30 };
+    const c1 = calculerEmpreinte(libre, { x: 0, y: 0 }, MUR, P).surfacePx2;
+    const c2 = calculerEmpreinte(avecCarre, { x: 0, y: 0 }, MUR, P).surfacePx2;
+    const attendu = 176 / Math.cos(Math.PI / 6) / 1000; // trait horizontal dans un carré tourné de 30°
+    expect(c2 / c1).toBeGreaterThan(attendu * 0.9);
+    expect(c2 / c1).toBeLessThan(attendu * 1.1);
+  });
+
+  it("un trait qui passe à côté de la découpe ne coûte rien", () => {
+    const g = trait(0, 1000, 300, 2000, 20);
+    g.traces[0]!.pochoir = { id: "etoile", x: 500, y: 600, taille: 200, angle: 0 };
+    expect(calculerEmpreinte(g, { x: 0, y: 0 }, MUR, P).surfacePx2).toBe(0);
+  });
+});

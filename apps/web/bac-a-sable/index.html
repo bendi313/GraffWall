@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <title>GraffWall — bac à sable</title>
     <link rel="stylesheet" href="/src/bac-a-sable/style.css" />
+    <script>
+      // Affiche toute erreur sur la page, pour comprendre un écran vide sur téléphone.
+      function montrerErreur(texte) {
+        var b = document.getElementById("erreurs") || document.body.appendChild(Object.assign(document.createElement("pre"), { id: "erreurs" }));
+        b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;margin:0;padding:10px;background:#a3001b;color:#fff;font-size:12px;white-space:pre-wrap;max-height:40vh;overflow:auto";
+        b.textContent += "Erreur : " + texte + "\n";
+      }
+      window.addEventListener("error", function (e) { montrerErreur(e.message + (e.filename ? " (" + e.filename + ":" + e.lineno + ")" : "")); });
+      window.addEventListener("unhandledrejection", function (e) { montrerErreur(String(e.reason)); });
+    </script>
   </head>
   <body>
     <div class="appli">
