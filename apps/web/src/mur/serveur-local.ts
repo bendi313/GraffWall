@@ -128,10 +128,11 @@ export class ServeurLocal {
   }
 
   /** Cases verrouillées : celles des graffs encore immunisés. */
-  cellulesVerrouillees(maintenant = horloge.maintenant()): Set<number> {
+  /** Cases protégées pour ce joueur : ses propres graffs ne le bloquent pas (fresques, raccords). */
+  cellulesVerrouillees(maintenant = horloge.maintenant(), pourJoueur?: string): Set<number> {
     const res = new Set<number>();
     for (const g of this.graffsActifs(maintenant)) {
-      if (estImmunise(g.immunityEnd, maintenant)) for (const c of g.cellules) res.add(c);
+      if (g.auteurId !== pourJoueur && estImmunise(g.immunityEnd, maintenant)) for (const c of g.cellules) res.add(c);
     }
     return res;
   }
@@ -176,7 +177,7 @@ export class ServeurLocal {
     } catch {
       return { ok: false, motif: `Graff trop grand : ${P.TAILLE_MAX_GRAFF} px de côté au maximum.` };
     }
-    const verrou = this.cellulesVerrouillees(maintenant);
+    const verrou = this.cellulesVerrouillees(maintenant, auteurId);
     const cellules = empreinte.cellules.filter((c) => !verrou.has(c));
     if (cellules.length === 0) return { ok: false, motif: "Rien à publier : aucune peinture sur une partie libre du mur." };
     if (cellules.length !== cellulesAttendues.length || cellules.some((c, i) => c !== cellulesAttendues[i])) {

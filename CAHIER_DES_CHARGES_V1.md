@@ -154,7 +154,7 @@ L'usure commence quand le graff n'est plus immunisé et n'a pas reçu de like de
 
 Le mur est découpé en cellules de 16 × 16 px. À la publication, le serveur calcule la liste des cellules touchées par le graff.
 
-- Une cellule appartenant à un graff immunisé est verrouillée : le brouillon ne peut pas y peindre (le pinceau est découpé à la cellule près).
+- Une cellule appartenant à un graff immunisé est verrouillée : le brouillon ne peut pas y peindre (le pinceau est découpé à la cellule près). Exception : les graffs d'un joueur ne verrouillent rien pour lui-même, pour qu'il puisse raccorder plusieurs graffs en fresque (décision du 16 décembre 2026).
 - Sur une cellule non verrouillée, la nouvelle peinture se superpose. Les graffs sont dessinés du plus ancien au plus récent.
 - Si un graff récent s'estompe, ce qu'il recouvrait réapparaît, comme une vieille affiche sous une affiche déchirée. C'est voulu.
 - Le serveur refuse toute publication qui touche une cellule verrouillée.
@@ -841,3 +841,6 @@ Le MVP est terminé quand chaque point ci-dessous est vérifié, sur ordinateur 
 | 2026-12-16 | Mise en ligne du site par `Mettre en ligne.bat` (Cloudflare Pages), pour essayer sur téléphone sans dépendre du wifi local. |
 | 2026-12-16 | Étape 3 : le mur est affiché avec PixiJS. Chaque graff est dessiné dans un fil de calcul séparé (Web Worker), en deux finesses : une image réduite au quart pour la vue de loin, une image nette quand on zoome (40 au plus en même temps). On ne peint qu'à partir du zoom 1 (un pixel d'écran par pixel du mur). Un « serveur local » dans le navigateur (données dans IndexedDB) tient lieu de serveur jusqu'à l'étape 4 ; il recalcule les cases et refuse une publication qui ne correspond pas. |
 | 2026-12-16 | Mur principal provisoire dans `config/wall.json` : 8 192 × 8 192 px, 16 zones de 2 048 px aux noms provisoires (Tunnel, Quartier Néon…), 37 pans de surfaces. Noms et dessin des surfaces à revoir avec l'utilisateur. |
+| 2026-12-16 | Fresques : les graffs d'un joueur ne verrouillent aucune case pour lui-même. Il peut coller ou superposer ses propres graffs ; les autres joueurs gardent la protection habituelle. Le serveur applique la même règle. À valider par l'utilisateur après essai. |
+| 2026-12-16 | Image modèle : un joueur peut afficher une image à lui en transparence sous son brouillon, pour peindre par-dessus. Elle reste sur son appareil, n'est jamais envoyée ni publiée. L'import d'images publiées est reporté (pistes dans `PISTES_EVOLUTION.md`, « Importer des images »). |
+| 2026-12-16 | Ergonomie du mur : boutons de zoom − et + (pour les écrans sans molette ni pincement), et bouton « Mes graffs » qui amène tour à tour sur chacun de ses graffs. |

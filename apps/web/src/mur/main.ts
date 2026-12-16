@@ -9,6 +9,7 @@ import { Brouillon } from "./brouillon.js";
 import { Camera } from "./camera.js";
 import { Scene } from "./scene.js";
 import { horloge, ServeurLocal, type GraffPublie } from "./serveur-local.js";
+import { stockage } from "./stockage.js";
 import { coinPochoir, DIAGONALE_COIN, RAYON_POIGNEE, Surcouche } from "./surcouche.js";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -56,6 +57,7 @@ let majAdresse = 0;
 function rafraichir(): void {
   scene.appliquerCamera(cam);
   brouillon.positionner(cam);
+  placerModele();
   dessinerSurcouche();
   clearTimeout(majAdresse);
   majAdresse = window.setTimeout(() => {
@@ -82,8 +84,8 @@ function majMur(): void {
   graffs = serveur.graffsActifs(maintenant);
   for (const g of graffs) if (!cellulesDe.has(g.id)) cellulesDe.set(g.id, new Set(g.cellules));
   scene.synchroniser(graffs, maintenant, cam);
-  verrous = serveur.cellulesVerrouillees(maintenant);
-  const signature = `${verrous.size}:${graffs.filter((g) => estImmunise(g.immunityEnd, maintenant)).map((g) => g.id).join(",")}`;
+  verrous = serveur.cellulesVerrouillees(maintenant, joueurId);
+  const signature = `${joueurId}:${verrous.size}:${graffs.filter((g) => estImmunise(g.immunityEnd, maintenant)).map((g) => g.id).join(",")}`;
   if (signature !== signatureVerrous && !brouillon.dessine) {
     signatureVerrous = signature;
     brouillon.definirVerrous(verrous);
@@ -543,6 +545,112 @@ $("vider-mur").addEventListener("click", async () => {
   await serveur.toutEffacer();
   selection = undefined;
   majMur();
+});
+
+// ---------- Image modèle (calque d'aide, jamais publié) ----------
+
+type Modele = { image: Blob; x: number; y: number; taille: number; opacite: number; visible: boolean };
+let modele: Modele | undefined;
+const imageModele = document.createElement("img");
+imageModele.className = "modele";
+imageModele.alt = "";
+imageModele.style.display = "none";
+conteneur.insertBefore(imageModele, brouillon.affichage);
+
+function placerModele(): void {
+  if (!modele || !modele.visible || !imageModele.naturalWidth) {
+    imageModele.style.display = "none";
+    return;
+  }
+  const s = cam.versEcran(modele.x - modele.taille / 2, modele.y - (modele.taille * imageModele.naturalHeight) / imageModele.naturalWidth / 2);
+  imageModele.style.display = "block";
+  imageModele.style.width = `${modele.taille}px`;
+  imageModele.style.opacity = String(modele.opacite);
+  imageModele.style.transform = `translate(${s.x}px, ${s.y}px) scale(${cam.zoom})`;
+}
+
+function majModele(sauver = true): void {
+  $("modele-reglages").hidden = !modele;
+  if (modele) {
+    $<HTMLInputElement>("modele-opacite").value = String(modele.opacite);
+    $<HTMLInputElement>("modele-taille").value = String(modele.taille);
+    $("modele-voir").textContent = modele.visible ? "Cacher" : "Montrer";
+  }
+  placerModele();
+  if (sauver) void (modele ? stockage.ecrire("divers", "modele", modele) : stockage.effacer("divers", "modele"));
+}
+
+function chargerImageModele(): void {
+  if (!modele) return;
+  URL.revokeObjectURL(imageModele.src);
+  imageModele.src = URL.createObjectURL(modele.image);
+  imageModele.onload = () => placerModele();
+}
+
+$<HTMLInputElement>("modele-fichier").addEventListener("change", (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  if (!f) return;
+  const c = cam.versMonde(cam.largeurEcran / 2, cam.hauteurEcran / 2);
+  modele = { image: f, x: Math.round(c.x), y: Math.round(c.y), taille: P.TAILLE_MAX_GRAFF, opacite: 0.4, visible: true };
+  chargerImageModele();
+  majModele();
+});
+$<HTMLInputElement>("modele-opacite").addEventListener("input", (e) => {
+  if (modele) (modele.opacite = Number((e.target as HTMLInputElement).value)), majModele();
+});
+$<HTMLInputElement>("modele-taille").addEventListener("input", (e) => {
+  if (modele) (modele.taille = Number((e.target as HTMLInputElement).value)), majModele();
+});
+$("modele-ici").addEventListener("click", () => {
+  if (!modele) return;
+  const c = cam.versMonde(cam.largeurEcran / 2, cam.hauteurEcran / 2);
+  modele.x = Math.round(c.x);
+  modele.y = Math.round(c.y);
+  modele.visible = true;
+  majModele();
+});
+$("modele-voir").addEventListener("click", () => {
+  if (modele) (modele.visible = !modele.visible), majModele();
+});
+$("modele-retirer").addEventListener("click", () => {
+  modele = undefined;
+  $<HTMLInputElement>("modele-fichier").value = "";
+  majModele();
+});
+modele = await stockage.lire<Modele>("divers", "modele");
+if (modele) chargerImageModele();
+majModele(false);
+
+// ---------- Navigation ----------
+
+function zoomerCentre(f: number): void {
+  cam.zoomerVers(f, cam.largeurEcran / 2, cam.hauteurEcran / 2);
+  rafraichir();
+}
+$("zoom-plus").addEventListener("click", () => zoomerCentre(1.6));
+$("zoom-moins").addEventListener("click", () => zoomerCentre(1 / 1.6));
+let indexMesGraffs = 0;
+$("mes-graffs").addEventListener("click", () => {
+  const miens = graffs.filter((g) => g.auteurId === joueurId).sort((a, b) => b.publieLe - a.publieLe);
+  if (!miens.length) {
+    message("Tu n'as pas encore de graff sur le mur.");
+    return;
+  }
+  const g = miens[indexMesGraffs++ % miens.length]!;
+  const S = P.TAILLE_CELLULE;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of g.cellules) {
+    const cx = c % 65_536, cy = Math.floor(c / 65_536);
+    x0 = Math.min(x0, cx * S); y0 = Math.min(y0, cy * S);
+    x1 = Math.max(x1, (cx + 1) * S); y1 = Math.max(y1, (cy + 1) * S);
+  }
+  const zoom = Math.min(2, 0.7 * Math.min(cam.largeurEcran / (x1 - x0), cam.hauteurEcran / (y1 - y0)));
+  cam.centrerSur((x0 + x1) / 2, (y0 + y1) / 2, zoom);
+  if (mode !== "explorer") choisirMode("explorer");
+  selection = g;
+  scene.selectionner(g, cam);
+  majCarte();
+  rafraichir();
 });
 
 // ---------- C'est parti ----------

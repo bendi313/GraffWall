@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0d0d; color: #eee; font-family: system-ui, sans-serif; overscroll-behavior: none; }
 #scene { position: fixed; inset: 0; touch-action: none; overflow: hidden; }
@@ -48,3 +49,5 @@ button.danger { border-color: #a3001b; color: #ff9e8a; }
   .barre { width: 70px; }
   #outils { left: 8px; right: 8px; width: auto; max-height: 50vh; }
 }
+#scene .modele { position: absolute; left: 0; top: 0; pointer-events: none; transform-origin: 0 0; max-width: none; }
+#outils input[type="file"] { width: 100%; font-size: 0.85rem; }

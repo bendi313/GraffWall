@@ -95,3 +95,39 @@ test("la page du mur s'ouvre sur téléphone", async ({ page }, info) => {
   await expect(page.locator("#publier")).toBeVisible();
   expect(erreurs).toEqual([]);
 });
+
+test("fresque : ses propres graffs ne bloquent pas, image modèle locale", async ({ page }, info) => {
+  test.skip(info.project.name !== "ordinateur");
+  test.setTimeout(90_000);
+  await ouvrir(page);
+  await page.click('[data-mode="peindre"]');
+  await peindre(page);
+  await page.click("#publier");
+  await expect(page.locator("#message")).toContainText("Publié");
+
+  // Le même joueur n'a aucune case protégée ; le voisin, si.
+  const verrous = (id: string) => page.evaluate((j) => (window as any).graffwall.serveur.cellulesVerrouillees(undefined, j).size, id);
+  expect(await verrous("joueur-1")).toBe(0);
+  expect(await verrous("joueur-2")).toBeGreaterThan(0);
+
+  // Deuxième graff collé au premier, par le même joueur : accepté.
+  await page.click('[data-mode="peindre"]');
+  await peindre(page, 60);
+  await page.click("#publier");
+  await expect(page.locator("#message")).toContainText("Publié");
+
+  // « Mes graffs » centre la vue sur un de mes graffs et ouvre sa fiche.
+  await page.click("#mes-graffs");
+  await expect(page.locator("#carte")).toBeVisible();
+
+  // Image modèle : affichée en transparence, gardée après rechargement.
+  await page.click('[data-mode="peindre"]');
+  await page.click("#bouton-outils");
+  await page.setInputFiles("#modele-fichier", { name: "croquis.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><circle cx="100" cy="50" r="45" fill="none" stroke="black" stroke-width="6"/></svg>') });
+  await expect(page.locator("img.modele")).toBeVisible();
+  await page.screenshot({ path: "test-results/mur-modele.png" });
+  await page.reload();
+  await page.waitForFunction(() => "graffwall" in window);
+  await expect(page.locator("img.modele")).toBeVisible();
+  expect(erreurs).toEqual([]);
+});

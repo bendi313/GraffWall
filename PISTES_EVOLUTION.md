@@ -281,6 +281,31 @@ Un joueur propose à l'auteur d'un graff une amélioration de ce graff. L'auteur
 
 Points à trancher : coût pour le contributeur (une bombe ? de l'encre seulement pour ses tracés ?), sort des likes et de l'immunité de l'original (la règle de la republication dit : pas de transfert), délai de réponse de l'auteur, limite de propositions par graff pour éviter le harcèlement, modération de la proposition. Proche de la republication (V1.5) et du graff collectif (V2), dont elle peut réutiliser le socle : brouillon partant des tracés d'origine, signature à plusieurs (`graff_auteurs`).
 
+### Choisir l'emplacement avant de peindre (idée du 16 décembre 2026)
+
+L'utilisateur pense qu'à terme on choisira l'endroit d'abord : on regarde ce qui entoure, on choisit ses couleurs selon le contraste, puis on peint. Proposition : en mode Peindre, un premier appui pose un cadre (taille maximale d'un graff) que l'on peut déplacer ; la peinture ne sort pas du cadre ; une pipette prend une couleur du mur pour faire des raccords ou chercher le contraste. À décider après les essais du mur sur la machine.
+
+### Fresques et grands formats (idée du 16 décembre 2026)
+
+But : permettre une œuvre faite de plusieurs graffs, ou un graff plus grand qui utilise plusieurs bombes.
+
+- Fait le 16 décembre 2026 : les graffs d'un joueur ne lui bloquent aucune case. Il peut donc coller un deuxième graff au premier, ou le faire déborder dessus, pour composer une fresque. Pour les autres joueurs, la marge prudente autour de chaque graff reste.
+- À étudier : un « grand format » qui coûte 2 ou 3 bombes et accepte un cadre de 2 048 px au lieu de 1 024, avec plus d'encre. À régler avec le serveur de l'étape 4 (temps de calcul de la vérification).
+- À étudier : relier les graffs d'une fresque (un lien « fait partie de… ») pour qu'un like sur l'un profite aux autres et qu'ils s'effacent ensemble.
+
+### Importer des images (idée du 16 décembre 2026)
+
+Demande : laisser les artistes qui dessinent sur tablette, dans d'autres logiciels, montrer leur travail. Risques : images prises sur Internet (droit d'auteur), images générées par IA, contenus choquants, et rupture avec le principe du mur (tout le monde peint à la bombe, à égalité). Le stockage d'images coûte aussi de la place (quota gratuit), et le serveur ne pourrait plus recalculer un graff à partir de ses gestes.
+
+Pistes, de la plus sûre à la plus risquée :
+
+1. **Image modèle (faite le 16 décembre 2026).** L'artiste charge son croquis, qui s'affiche en transparence sous sa peinture, sur son appareil seulement. Il repeint par-dessus à la bombe. Rien n'est envoyé ni publié : aucun risque d'abus, et le graff reste un vrai graff.
+2. **Pochoir personnel.** L'image devient une silhouette (noir et blanc) utilisée comme pochoir. Le graff reste peint à la bombe. Il faut une modération des formes (passage sous bâche, comme un graff de visiteur).
+3. **Mur d'exposition à part.** Un mur séparé du mur principal pour les images importées, avec la mention « image importée », modération obligatoire avant affichage, une limite par semaine, et l'engagement d'en être l'auteur. Plus coûteux à tenir ; possible offre payante (Labo +).
+4. **Lien vers un portfolio** dans le profil de l'artiste : simple, sans risque pour le mur.
+
+Avis de Claude : garder 1 (fait), ajouter 4 avec les profils, étudier 2 en V1.5, et 3 seulement si une vraie demande apparaît.
+
 ## Décisions à prendre
 
 Ces points sont à trancher ensemble avant de mettre à jour le cahier des charges V1. Les deux premiers concernent le MVP et sont les plus urgents.
