@@ -23,10 +23,15 @@ const defauts = {
   DUREE_USURE: 72 * HEURE,
   SEUIL_APLATISSEMENT: 0.8,
 
-  // Encre (1 unité = PX2_PAR_UNITE_ENCRE px² pulvérisés)
+  // Encre (1 unité = PX2_PAR_UNITE_ENCRE px² de mur occupés par le graff)
   ENCRE_MAX: 100,
-  /** Réglé le 17 décembre 2026 : un réservoir plein couvre environ tout le cadre maximal d'un graff (1 024 × 1 024 px, avec les recouvrements). */
-  PX2_PAR_UNITE_ENCRE: 12_000,
+  /**
+   * Depuis le 17 décembre 2026, un graff coûte la place qu'il occupe sur le mur
+   * (ses cases), et non plus la peinture pulvérisée : repasser au même endroit
+   * ne coûte rien. 100 unités = 1,64 Mpx², soit un graff de taille maximale
+   * avec la portée du jet et les coulures ; et jamais plus qu'un réservoir plein.
+   */
+  PX2_PAR_UNITE_ENCRE: 16_384,
   RECHARGE_ENCRE: 60 * MINUTE,
   /** Rester immobile pendant cette durée, à pleine pression, coûte un disque de la buse. */
   ENCRE_DUREE_SUR_PLACE: 1000,
@@ -55,6 +60,10 @@ const defauts = {
   POIDS_SIGNALEMENT_VISITEUR: 0.25,
   ANCIENNETE_MEMBRE_CONFIRME: 7 * JOUR,
   SEUIL_SIGNALEMENT: 5,
+  /** Score à partir duquel un graff signalé, resté visible, part dans la file « Signalements mitigés »… */
+  SEUIL_SIGNALEMENT_MITIGE: 2,
+  /** … s'il y reste depuis cette durée. */
+  DELAI_SIGNALEMENT_MITIGE: 24 * HEURE,
   VOTES_VISITEUR_MAX_JOUR: 30,
   SIGNALEMENTS_VISITEUR_MAX_JOUR: 5,
   SEUIL_HALL_OF_FAME: 50,

@@ -24,5 +24,6 @@ Sous Windows, lancer les tests depuis un chemin qui commence par `C:` en majuscu
 - `Lancer le bac a sable.bat` : la page d'essai du spray et des pochoirs
 - `Mettre en ligne.bat` : envoie le site et le serveur sur Cloudflare (adresse en .workers.dev)
 - `Changer le code alpha.bat` : change le code d'invitation de l'alpha
+- `Changer le code admin.bat` : change le code qui ouvre la console d'administration (`/admin/`)
 - `Brancher le robot.bat` : branche le robot de rendu GitHub (aperçus des zones, images de partage), une fois le code sur GitHub
 - `npm run apercus` : lance le robot de rendu à la main (variables GRAFFWALL_URL et GRAFFWALL_CLE_ROBOT)

@@ -22,11 +22,17 @@ findstr /c:"CODE_ALPHA" "%TEMP%\graffwall-secrets.txt" >nul || (
   echo Pendant l'alpha, le mur est reserve aux personnes qui ont le code d'invitation.
   call "Changer le code alpha.bat" sans-pause || goto erreur
 )
+findstr /c:"CODE_ADMIN" "%TEMP%\graffwall-secrets.txt" >nul || (
+  echo.
+  echo La console d'administration (adresse/admin/) s'ouvre avec un code admin, a garder pour toi.
+  call "Changer le code admin.bat" sans-pause || goto erreur
+)
 del "%TEMP%\graffwall-secrets.txt" >nul 2>&1
 echo.
 echo C'est en ligne. L'adresse est affichee plus haut, elle finit par .workers.dev
 echo Envoie-la avec le code d'invitation a tes proches.
 echo Le bac a sable : meme adresse suivie de /bac-a-sable/
+echo La console d'administration : meme adresse suivie de /admin/ (avec ton code admin)
 pause
 exit /b
 :erreur

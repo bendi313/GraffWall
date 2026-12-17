@@ -6,33 +6,28 @@ En une phrase : Un mur de street-art géant et partagé, sur le web puis sur And
 
 ## Où j'en suis
 
-Cahier des charges V1 fixé, plan du MVP en 8 étapes validé le 16 décembre 2026 (projet rangé en Labo +). Étapes 0 à 3 faites : moteur de dessin (spray, coulures, 10 pochoirs, 4 surfaces), règles du jeu testées, grand mur de 8 192 px avec zoom, brouillon gardé, cases protégées hachurées, fresques entre ses propres graffs, image modèle locale. Étape 4 écrite le 16 décembre : le vrai serveur, gratuit sur Cloudflare (un seul Worker pour le site et le serveur, données du mur dans une base SQLite). On entre avec un pseudo et le code d'invitation de l'alpha ; ce qu'un joueur publie apparaît chez les autres en direct ; le serveur recalcule tout et refuse la triche (vérifié sur la machine avec deux joueurs simulés : graff reçu en moins de 0,1 s). Le 17 décembre, après mes essais : encre ×12 (un réservoir remplit tout le cadre d'un graff), boutons de mode regroupés avec les outils, image modèle déplaçable et orientable, visible seulement en dessin et jamais publiée. Étape 5 écrite et testée sur la machine : liens `/g/…` avec aperçu pour les réseaux sociaux, bouton Partager, images carrée et story, et un robot GitHub qui calcule toutes les 30 min les aperçus du mur vu de loin. Rien n'est encore en ligne : il faut que je lance `Mettre en ligne.bat`. Sans serveur (`Lancer le mur.bat`), le mur passe en mode local avec joueurs d'essai et horloge avançable.
+Plan du MVP en 8 étapes validé le 16 décembre 2026 (Labo +). Étapes 0 à 6 écrites et testées sur la machine. Il y a le moteur de dessin, les règles du jeu, le grand mur et le serveur gratuit sur Cloudflare (pseudo et code d'invitation, publication et likes en direct, triche refusée). Il y a aussi les liens partageables avec aperçu pour les réseaux sociaux, les images carrée et story, et le robot d'aperçus. Le 17 décembre, après mes essais, on a ajouté un fond gratuit (une couleur unie qui remplit le rectangle autour du dessin). L'encre se paie maintenant à la place occupée : repasser au même endroit ne coûte rien. Un bouton à côté des modes masque ou remontre l'image modèle. L'étape 6 est faite. Les graffs des nouveaux passent sous une bâche jusqu'à ce que 2 modérateurs disent OK. Les joueurs peuvent signaler un graff ou un artiste. Un graff refusé ou masqué peut être contesté une fois. Les messages de l'équipe arrivent dans une boîte « Messages ». La console `/admin/` a les 5 files de travail, la fiche de chaque cas, les décisions avec un message modifiable, les paramètres, les modèles de message et le journal. Le code est sur GitHub (dépôt public). Rien n'est encore en ligne : il faut que je lance `Mettre en ligne.bat`.
 
 ## En attente de moi
 
-- [ ] Essayer le mur (`Lancer le mur.bat`) : poser plusieurs graffs, changer de joueur, liker, avancer l'horloge ; dire si l'espace réservé autour des graffs et la façon de choisir l'endroit conviennent
-- [ ] Valider après essai : nouvelle quantité d'encre, image modèle (déplacer, tourner) ; décider si on choisit l'emplacement avant de peindre et si on fait un « grand format » à plusieurs bombes
-- [ ] Double-cliquer `Mettre en ligne.bat` : connexion à Cloudflare la première fois, puis choisir le code d'invitation de l'alpha. Ouvrir l'adresse en .workers.dev sur mon téléphone, et la tester avec 2 ou 3 proches
-- [ ] Dire si un graff publié est bien apparu chez les autres, et si quelque chose bloque sur téléphone
-- [ ] Dire à Claude s'il peut créer le dépôt public GitHub « graffwall » et y envoyer le code (nécessaire au robot de rendu), puis double-cliquer `Brancher le robot.bat`
-- [ ] Partager un lien de graff sur WhatsApp pour voir l'aperçu
-- [ ] Valider le coût en encre : largeur de la buse × chemin parcouru, plus un disque de buse par seconde passée immobile (un trait de 500 px avec une buse moyenne coûte environ 10 unités sur 100)
+- [ ] Double-cliquer `Mettre en ligne.bat` : connexion à Cloudflare la première fois, puis choisir le code d'invitation et le code admin (à garder pour moi). Ouvrir l'adresse en .workers.dev sur mon téléphone
+- [ ] Ouvrir la console (adresse suivie de `/admin/`), entrer le code admin. Décider pour l'alpha : nommer 2 proches modérateurs (bâche active), ou passer MODE_VALIDATION à « aucun » (pas de bâche entre proches)
+- [ ] Double-cliquer `Brancher le robot.bat` (il demande l'adresse du site) pour les aperçus du mur vu de loin
+- [ ] Tester avec 2 ou 3 proches ; partager un lien de graff sur WhatsApp pour voir l'aperçu
+- [ ] Essayer le fond gratuit et le nouveau coût en encre (à la place occupée) ; dire si ça convient
+- [ ] Décider si on choisit l'emplacement avant de peindre et si on fait un « grand format » à plusieurs bombes
 - [ ] Travailler le visuel avec Claude : style des pochoirs, rendu des surfaces, interface, logo
 - [ ] Trouver 15 à 20 testeurs pour le test fermé Google Play (V1.5)
 
 ## À faire
 
-- [x] Étape 0 : dépôt git, structure du projet, paramètres centralisés, quotas gratuits vérifiés
-- [x] Étape 1 : moteur de rendu (spray, coulures, 10 pochoirs, 4 surfaces) et page bac à sable
-- [ ] Ajuster le rendu selon mes retours sur le bac à sable
-- [x] Étape 2 : règles du jeu en fonctions pures avec tests, calcul des cases touchées et du coût en encre
-- [x] Étape 3 : le mur sur ma machine (zoom et déplacement sur le grand mur, mode dessin, brouillon gardé au rechargement, cases protégées hachurées)
-- [ ] Ajuster le mur selon mes retours (placement, marge autour des graffs, noms des zones)
-- [x] Étape 4 (écrite et testée sur la machine) : serveur en ligne, sessions par pseudo et code d'invitation, publication et likes en direct
+- [x] Étapes 0 à 5 : fondations, moteur de dessin, règles, mur, serveur en ligne, liens et partage
+- [x] Retours du 17 décembre : fond gratuit, encre à la place occupée, bouton pour masquer l'image modèle
+- [x] Étape 6 (écrite et testée sur la machine) : bâche, modérateurs, signalements, contestation, messages, console d'administration
 - [ ] Alpha entre proches : mise en ligne, retours, mesure du temps de calcul réel d'un gros graff sur Cloudflare
-- [x] Étape 5 (écrite et testée sur la machine) : liens /g/{id} et /@x,y,zoom, partage et images, robot de rendu des aperçus ; aplatissement reporté
-- [ ] Avant le public : ne charger que les graffs des zones proches de l'écran
-- [ ] Étapes 6 à 8 : modération et console, fil, finitions (tutoriel guidé avec points d'interrogation, aperçu avant publication avec rotation et petit déplacement, couleurs récentes et favorites, curseur en forme de bombe sur ordinateur)
+- [ ] Étape 7 : le fil de découverte (nouveaux graffs un par un, like, dislike, signaler, voir sur le mur)
+- [ ] Étape 8 : finitions et lancement (tutoriel guidé, aperçu avant publication avec rotation, couleurs récentes et favorites, curseur en forme de bombe, Turnstile, ne charger que les graffs des zones proches de l'écran)
+- [ ] Ajuster le rendu et le mur selon mes retours (placement, marge autour des graffs, noms des zones)
 
 ## Pistes d'ouverture
 

@@ -14,9 +14,14 @@ export function encreActuelle(e: EtatEncre, maintenant: number, P: Parametres): 
   return Math.min(P.ENCRE_MAX, e.encre + (P.ENCRE_MAX * ecoule) / P.RECHARGE_ENCRE);
 }
 
-/** Coût en unités d'encre d'une surface pulvérisée. */
+/** Coût en unités d'encre d'une surface du mur, jamais plus qu'un réservoir plein. */
 export function coutEncre(surfacePx2: number, P: Parametres): number {
-  return surfacePx2 / P.PX2_PAR_UNITE_ENCRE;
+  return Math.min(P.ENCRE_MAX, surfacePx2 / P.PX2_PAR_UNITE_ENCRE);
+}
+
+/** Coût d'un graff : la place qu'il occupe (ses cases), quel que soit le nombre de couches. */
+export function coutGraff(nbCellules: number, P: Parametres): number {
+  return coutEncre(nbCellules * P.TAILLE_CELLULE * P.TAILLE_CELLULE, P);
 }
 
 export type ResultatDebit = { ok: true; etat: EtatEncre } | { ok: false; disponible: number; cout: number };

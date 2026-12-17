@@ -1,7 +1,7 @@
 import { assemblerParametres } from "@graff-wall/shared";
 import { describe, expect, it } from "vitest";
 import { attributionDuJour, controlerPublication, jourLocal, likesRecus, mouvementPublication, soldeBombes, type MouvementBombe } from "./bombes.js";
-import { coutEncre, debiterEncre, encreActuelle } from "./encre.js";
+import { coutEncre, coutGraff, debiterEncre, encreActuelle } from "./encre.js";
 
 const P = assemblerParametres();
 const MIN = 60_000;
@@ -15,10 +15,11 @@ describe("encre", () => {
     expect(encreActuelle(vide, T0 + 600 * MIN, P)).toBe(100);
   });
 
-  it("1 unité = PX2_PAR_UNITE_ENCRE px² pulvérisés ; un réservoir plein couvre le cadre maximal", () => {
+  it("un graff coûte la place qu'il occupe, jamais plus qu'un réservoir plein", () => {
     expect(coutEncre(36_000, P)).toBe(36_000 / P.PX2_PAR_UNITE_ENCRE);
+    expect(coutGraff(100, P)).toBe((100 * 256) / P.PX2_PAR_UNITE_ENCRE);
+    expect(coutGraff(1_000_000, P)).toBe(P.ENCRE_MAX);
     expect(P.ENCRE_MAX * P.PX2_PAR_UNITE_ENCRE).toBeGreaterThanOrEqual(P.TAILLE_MAX_GRAFF ** 2);
-
   });
 
   it("bloque une publication trop coûteuse et débite sinon", () => {

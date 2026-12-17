@@ -40,4 +40,14 @@ export interface Trace {
 export interface Graff {
   graine: number;
   traces: Trace[];
+  /**
+   * Couleur de fond "#rrggbb", gratuite : elle remplit tout le rectangle de
+   * cases autour du dessin (décision du 17 décembre 2026). Absente : pas de fond.
+   */
+  fond?: string;
+}
+
+/** Une couleur "#rrggbb" valide. */
+export function estCouleur(c: unknown): c is string {
+  return typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
 }

@@ -28,6 +28,8 @@
         <span id="encre-texte"></span>
       </div>
       <span id="bombes" title="Bombes : une par graff publié"></span>
+      <button id="boite" title="Messages de l'équipe">Messages <span id="boite-nombre"></span></button>
+      <a id="lien-console" href="/admin/" target="_blank" hidden>Console</a>
       <details class="horloge">
         <summary id="horloge-texte">Horloge</summary>
         <div class="menu">
@@ -55,10 +57,14 @@
         <button id="dislike">Dislike</button>
         <button id="fermer-carte">Fermer</button>
       </div>
-      <div class="groupe">
+      <div class="groupe" id="carte-partage">
         <button id="partager">Partager</button>
         <button id="image-carre" title="Télécharger une image carrée">Image</button>
         <button id="image-story" title="Télécharger une image verticale (stories)">Story</button>
+      </div>
+      <div class="groupe discret" id="carte-signaler">
+        <button id="signaler" title="Contenu interdit : haine, sexuel, données personnelles, harcèlement…">Signaler</button>
+        <button id="signaler-auteur">Signaler l'artiste</button>
       </div>
     </div>
 
@@ -75,6 +81,36 @@
       </form>
     </dialog>
 
+    <dialog id="dlg-signaler">
+      <form id="form-signaler">
+        <h2 id="signaler-titre">Signaler</h2>
+        <p class="aide" id="signaler-aide"></p>
+        <div id="signaler-motifs" class="motifs"></div>
+        <p id="signaler-erreur" class="erreur"></p>
+        <div class="groupe">
+          <button type="button" id="signaler-annuler">Annuler</button>
+          <button class="principal">Envoyer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-messages">
+      <h2>Messages</h2>
+      <div id="liste-messages"></div>
+      <form id="form-contester" hidden>
+        <h3>Contester</h3>
+        <p class="aide">Une seule fois par graff. Un membre de l'équipe relit ton graff et tranche.</p>
+        <label>Raison <select id="contester-raison"></select></label>
+        <label>Message (facultatif, lu par l'équipe seulement) <textarea id="contester-message" maxlength="300" rows="3"></textarea></label>
+        <p id="contester-erreur" class="erreur"></p>
+        <div class="groupe">
+          <button type="button" id="contester-annuler">Annuler</button>
+          <button class="principal">Envoyer la contestation</button>
+        </div>
+      </form>
+      <div class="groupe"><button id="fermer-messages">Fermer</button></div>
+    </dialog>
+
     <aside id="outils" hidden>
       <section>
         <h2>Buse <output id="valeur-buse"></output></h2>
@@ -89,6 +125,15 @@
         <h2>Couleur</h2>
         <div class="palette" id="palette"></div>
         <label class="libre">Couleur libre <input type="color" id="couleur-libre" /></label>
+      </section>
+      <section>
+        <h2>Fond <span id="fond-apercu" class="pastille"></span></h2>
+        <p class="aide">Gratuit : une couleur unie qui remplit tout le rectangle autour de ton dessin, pour peindre couche par couche. Il grandit avec ton dessin. L'encre ne compte que la place occupée sur le mur, pas les couches.</p>
+        <div class="groupe">
+          <button id="fond-couleur">Couleur choisie en fond</button>
+          <label class="libre">Autre <input type="color" id="fond-libre" value="#1e1e1e" /></label>
+          <button id="fond-aucun">Sans fond</button>
+        </div>
       </section>
       <section>
         <h2>Pochoir</h2>
@@ -125,6 +170,7 @@
         <button data-mode="peindre">Peindre</button>
         <button data-mode="placer" id="mode-placer" hidden>Placer le pochoir</button>
         <button id="bouton-outils">Outils</button>
+        <button id="modele-bascule" hidden title="Masquer ou montrer ton image modèle, pour voir le rendu sans elle">Masquer le modèle</button>
       </div>
       <div class="groupe" id="navigation">
         <button id="zoom-moins" title="Dézoomer">−</button>

@@ -94,6 +94,12 @@ export function dessinerRegion(
       for (const cle of g.cellules) cases.rect((cle % 65_536) * S, Math.floor(cle / 65_536) * S, S, S);
       c.clip(cases);
     }
+    if (g.fond && g.cellules?.length) {
+      // Fond gratuit : tout le rectangle des cases, sous la peinture.
+      const b = boiteDesCellules(g.cellules, S);
+      c.fillStyle = g.fond;
+      c.fillRect(b.x, b.y, b.largeur, b.hauteur);
+    }
     c.save();
     c.translate(g.origine.x, g.origine.y);
     RenduGraff.dessiner(c, g, plateforme);

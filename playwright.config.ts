@@ -20,7 +20,7 @@ export default defineConfig({
     },
     {
       command:
-        'node -e "require(\'fs\').rmSync(\'test-results/wrangler-etat\',{recursive:true,force:true})" && npx wrangler dev --config apps/api/wrangler.jsonc --port 8787 --persist-to test-results/wrangler-etat --var SECRET_JETON:secret-de-test --var CODE_ALPHA:graff --var CLE_ROBOT:cle-robot-test',
+        'node -e "require(\'fs\').rmSync(\'test-results/wrangler-etat\',{recursive:true,force:true})" && npx wrangler dev --config apps/api/wrangler.jsonc --port 8787 --persist-to test-results/wrangler-etat --var SECRET_JETON:secret-de-test --var CODE_ALPHA:graff --var CLE_ROBOT:cle-robot-test --var CODE_ADMIN:admin-test',
       url: "http://localhost:8787/api/sante",
       reuseExistingServer: false,
       timeout: 120_000,

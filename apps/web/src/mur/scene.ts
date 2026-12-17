@@ -30,7 +30,11 @@ interface GraffAffiche {
   boite: { x0: number; y0: number; x1: number; y1: number };
   /** Déjà dessiné dans l'aperçu de chaque zone qu'il touche : inutile de le dessiner de loin. */
   couvert: boolean;
+  /** Ce qui, s'il change, oblige à redessiner (bâche qui tombe). */
+  version: string;
 }
+
+const versionDe = (g: GraffPublie) => `${g.statut}:${g.traces.length}`;
 
 /** Aperçu d'une zone calculé par le robot de rendu (GitHub Actions), pour la vue de loin. */
 export interface ApercuZone {
@@ -127,14 +131,24 @@ export class Scene {
       vus.add(g.id);
       let a = this.affiches.get(g.id);
       if (!a) {
-        a = { graff: g, sprite: new Sprite(), demande: new Set(), dernierUsage: 0, boite: this.boite(g), couvert: false };
+        a = { graff: g, sprite: new Sprite(), demande: new Set(), dernierUsage: 0, boite: this.boite(g), couvert: false, version: versionDe(g) };
         a.couvert = this.estCouvert(a);
         a.sprite.visible = false;
         this.affiches.set(g.id, a);
         this.coucheGraffs.addChild(a.sprite);
       }
+      if (a.version !== versionDe(g)) {
+        // Bâche tombée (ou graff rétabli) : on oublie les anciennes images.
+        a.version = versionDe(g);
+        a.loin?.destroy(true);
+        a.pres?.destroy(true);
+        a.loin = a.pres = undefined;
+        a.demande.clear();
+        a.sprite.visible = false;
+        a.couvert = false;
+      }
       a.graff = g;
-      a.sprite.alpha = opacite(g, maintenant, this.P);
+      a.sprite.alpha = g.statut === "en_attente" ? 1 : opacite(g, maintenant, this.P);
       a.sprite.zIndex = rang;
     });
     for (const [id, a] of this.affiches) {
@@ -200,7 +214,15 @@ export class Scene {
   private demande(a: GraffAffiche, lod: number): DemandeRendu {
     a.demande.add(lod);
     const g = a.graff;
-    return { type: "rendre", cle: `${g.id}@${lod}`, graff: { graine: g.graine, traces: g.traces }, origine: g.origine, cellules: g.cellules, lod };
+    return {
+      type: "rendre",
+      cle: `${g.id}@${lod}@${a.version}`,
+      graff: { graine: g.graine, traces: g.traces, ...(g.fond ? { fond: g.fond } : {}) },
+      origine: g.origine,
+      cellules: g.cellules,
+      lod,
+      bache: g.statut === "en_attente" && g.traces.length === 0,
+    };
   }
 
   private envoyer(): void {
@@ -213,10 +235,10 @@ export class Scene {
   private recevoir(r: ReponseRendu): void {
     this.enCours--;
     this.envoyer();
-    const [id, lodTexte] = r.cle.split("@") as [string, string];
+    const [id, lodTexte, version] = r.cle.split("@") as [string, string, string];
     const lod = Number(lodTexte);
     const a = this.affiches.get(id);
-    if (!a) {
+    if (!a || a.version !== version) {
       r.bitmap.close();
       return;
     }

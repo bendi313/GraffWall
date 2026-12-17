@@ -13,6 +13,8 @@ export interface DemandeRendu {
   cellules: number[];
   /** Échelle de dessin : 1 de près, 0,25 de loin. */
   lod: number;
+  /** Graff sous bâche, vu par un autre que son auteur : on dessine la bâche, pas le contenu. */
+  bache?: boolean;
 }
 
 export interface ReponseRendu {
@@ -47,6 +49,37 @@ function relief(id: IdSurface): CanvasLike {
   return r;
 }
 
+/** Bâche de chantier : toile bleu-gris à plis, ruban rayé sur le pourtour, « EN ATTENTE ». */
+function dessinerBache(ctx: Ctx2D, x: number, y: number, l: number, h: number): void {
+  ctx.fillStyle = "#4b5d6b";
+  ctx.fillRect(x, y, l, h);
+  ctx.strokeStyle = "rgba(255,255,255,0.10)";
+  ctx.lineWidth = 6;
+  for (let i = -h; i < l; i += 28) {
+    ctx.beginPath();
+    ctx.moveTo(x + i, y + h);
+    ctx.lineTo(x + i + h, y);
+    ctx.stroke();
+  }
+  const ruban = Math.max(8, Math.min(24, Math.min(l, h) / 10));
+  ctx.save();
+  ctx.lineWidth = ruban;
+  ctx.strokeStyle = "#f2c500";
+  ctx.strokeRect(x + ruban / 2, y + ruban / 2, l - ruban, h - ruban);
+  ctx.setLineDash([ruban, ruban]);
+  ctx.strokeStyle = "#1a1a1a";
+  ctx.strokeRect(x + ruban / 2, y + ruban / 2, l - ruban, h - ruban);
+  ctx.restore();
+  const taille = Math.min(48, l / 8);
+  if (taille >= 8) {
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = `800 ${Math.round(taille)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("EN ATTENTE", x + l / 2, y + h / 2);
+  }
+}
+
 function rendre(d: DemandeRendu): void {
   const S = P.TAILLE_CELLULE;
   let cx0 = Infinity, cy0 = Infinity, cx1 = -Infinity, cy1 = -Infinity;
@@ -68,10 +101,17 @@ function rendre(d: DemandeRendu): void {
   for (const c of d.cellules) cases.rect((c % 65_536) * S, Math.floor(c / 65_536) * S, S, S);
   ctx.save();
   ctx.clip(cases);
-  ctx.save();
-  ctx.translate(d.origine.x, d.origine.y);
-  RenduGraff.dessiner(ctx, d.graff, plateforme);
-  ctx.restore();
+  if (d.bache) dessinerBache(ctx, x, y, largeur, hauteur);
+  else {
+    if (d.graff.fond) {
+      ctx.fillStyle = d.graff.fond;
+      ctx.fillRect(x, y, largeur, hauteur);
+    }
+    ctx.save();
+    ctx.translate(d.origine.x, d.origine.y);
+    RenduGraff.dessiner(ctx, d.graff, plateforme);
+    ctx.restore();
+  }
   if (mur) {
     ctx.globalCompositeOperation = "source-atop";
     for (const p of pansDansRectangle(mur, x, y, largeur, hauteur)) {

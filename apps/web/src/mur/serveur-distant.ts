@@ -11,11 +11,15 @@ import {
   type GraffPublie,
   type MajGraff,
   type MessageDirect,
+  type MessageJoueur,
+  type MotifGraff,
+  type MotifJoueur,
   type Parametres,
+  type RaisonContestation,
   type TraceCompacte,
 } from "@graff-wall/shared";
-import { estEfface } from "@graff-wall/rules";
-import { verrousPour, type EtatJoueur, type Resultat, type ServeurMur } from "./serveur.js";
+import type { RequeteConsole } from "@graff-wall/serveur";
+import { estVisible, parAffichage, verrousPour, type EtatJoueur, type Resultat, type ServeurMur } from "./serveur.js";
 
 type GraffRecu = FicheGraff & { traces: TraceCompacte[] };
 const deplier = (g: GraffRecu): GraffPublie => ({ ...g, traces: deplierTraces(g.traces) });
@@ -93,6 +97,7 @@ export class ServeurDistant implements ServeurMur {
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data)) as MessageDirect;
       if (m.type === "graff_publie") {
+        // Un graff validé remplace sa bâche : l'affichage le redessine (son statut change).
         const g = deplier(m.graff as unknown as GraffRecu);
         this.cache.set(g.id, g);
       } else if (m.type === "graff_maj") {
@@ -122,7 +127,7 @@ export class ServeurDistant implements ServeurMur {
 
   graffs(): GraffPublie[] {
     const t = this.maintenant();
-    return [...this.cache.values()].filter((g) => !estEfface(g, t, this.P)).sort((a, b) => a.publieLe - b.publieLe);
+    return [...this.cache.values()].filter((g) => estVisible(g, t, this.P)).sort(parAffichage);
   }
 
   cellulesVerrouillees(): Set<number> {
@@ -136,13 +141,16 @@ export class ServeurDistant implements ServeurMur {
   }
 
   async etat(): Promise<EtatJoueur> {
-    return (await appeler<EtatJoueur>("/api/me")).donnees;
+    const e = (await appeler<EtatJoueur & { parametres?: Parametres }>("/api/me")).donnees;
+    // Les réglages changés dans la console arrivent ici, sans recharger la page.
+    if (e.parametres) Object.assign(this.P, e.parametres);
+    return e;
   }
 
   async publier(d: DemandePublication): Promise<Resultat<{ graff: GraffPublie }>> {
     const r = await appeler<Resultat<{ graff: GraffRecu }>>(`/api/murs/${MUR_PRINCIPAL}/graffs`, {
       methode: "POST",
-      corps: { origine: d.origine, graine: d.graine, cellules: d.cellules, traces: compacterTraces(d.traces) },
+      corps: { origine: d.origine, graine: d.graine, cellules: d.cellules, traces: compacterTraces(d.traces), ...(d.fond ? { fond: d.fond } : {}) },
     });
     if (!r.donnees.ok) return r.donnees;
     const g = deplier(r.donnees.graff);
@@ -158,4 +166,39 @@ export class ServeurDistant implements ServeurMur {
     }
     return r.donnees;
   }
+
+  async signaler(graffId: string, motif: MotifGraff) {
+    return (await appeler<Resultat<{ masque: boolean }>>(`/api/graffs/${graffId}/report`, { methode: "POST", corps: { motif } })).donnees;
+  }
+
+  async signalerJoueur(joueurId: string, motif: MotifJoueur) {
+    return (await appeler<Resultat<object>>(`/api/joueurs/${joueurId}/report`, { methode: "POST", corps: { motif } })).donnees;
+  }
+
+  async contester(graffId: string, raison: RaisonContestation, message: string) {
+    return (await appeler<Resultat<object>>(`/api/graffs/${graffId}/contestation`, { methode: "POST", corps: { raison, message } })).donnees;
+  }
+
+  async messages(): Promise<MessageJoueur[]> {
+    const r = await appeler<{ messages?: MessageJoueur[] }>("/api/messages");
+    return r.donnees.messages ?? [];
+  }
+
+  async marquerLus(): Promise<void> {
+    await appeler("/api/messages/lus", { methode: "POST", corps: {} });
+  }
+
+  console(r: RequeteConsole) {
+    return consoleEnLigne(r);
+  }
+}
+
+/** Demande à la console en ligne (le rôle est vérifié par le serveur). */
+export async function consoleEnLigne(r: RequeteConsole): Promise<Resultat<Record<string, unknown>>> {
+  return (await appeler<Resultat<Record<string, unknown>>>("/api/console", { methode: "POST", corps: r })).donnees;
+}
+
+/** Devenir admin avec le code CODE_ADMIN. */
+export async function devenirAdmin(code: string): Promise<Resultat<object>> {
+  return (await appeler<Resultat<object>>("/api/console/admin", { methode: "POST", corps: { code } })).donnees;
 }

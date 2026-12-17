@@ -9,7 +9,7 @@ import { boiteCoulure, coulureMax, emprise, Peinture, rayonBuse, type Coulure } 
 export interface Empreinte {
   /** Cases touchées, en coordonnées du mur, clé = cy × 65 536 + cx, triées. */
   cellules: number[];
-  /** Surface pulvérisée en px², qui fixe le coût en encre. */
+  /** Surface pulvérisée en px² (information ; le coût en encre suit le nombre de cases). */
   surfacePx2: number;
 }
 
@@ -147,7 +147,23 @@ export function calculerEmpreinte(
     }
   }
   cellules.sort((a, b) => a - b);
-  return { cellules, surfacePx2: surface };
+  return { cellules: graff.fond ? rectangleDesCellules(cellules) : cellules, surfacePx2: surface };
+}
+
+/** Toutes les cases du rectangle qui entoure ces cases (le fond d'un graff), triées. */
+export function rectangleDesCellules(cellules: readonly number[]): number[] {
+  if (!cellules.length) return [];
+  let cx0 = Infinity, cy0 = Infinity, cx1 = -Infinity, cy1 = -Infinity;
+  for (const c of cellules) {
+    const cx = c % 65_536, cy = Math.floor(c / 65_536);
+    if (cx < cx0) cx0 = cx;
+    if (cx > cx1) cx1 = cx;
+    if (cy < cy0) cy0 = cy;
+    if (cy > cy1) cy1 = cy;
+  }
+  const res: number[] = [];
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) res.push(cleCellule(cx, cy));
+  return res;
 }
 
 /** Ne garde que les cases qui peuvent toucher le carré du pochoir (la peinture n'en sort pas). */

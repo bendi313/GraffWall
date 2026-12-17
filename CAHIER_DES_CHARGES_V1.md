@@ -97,7 +97,7 @@ Tout graff naît avec 6 h d'immunité de départ, chaque like la prolonge, et un
 | DELAI\_AVANT\_USURE | 24 h | Temps sans like avant le début de l'usure. |
 | DUREE\_USURE | 72 h | Durée de l'estompage, de 100 % à 0 % d'opacité. |
 | SEUIL\_APLATISSEMENT | 80 % | Part des cellules recouvertes déclenchant l'aplatissement. |
-| ENCRE\_MAX | 100 unités | Réservoir d'un joueur (1 unité = 12 000 px² pulvérisés : un réservoir plein remplit environ le cadre maximal d'un graff). |
+| ENCRE\_MAX | 100 unités | Réservoir d'un joueur (1 unité = 16 384 px² de mur occupés : un réservoir plein suffit au plus grand graff possible). |
 | RECHARGE\_ENCRE | 60 min | Temps pour passer de 0 à ENCRE\_MAX, linéaire. |
 | TAILLE\_MAX\_GRAFF | 1 024 × 1 024 px | Boîte englobante maximale d'un graff. |
 | SEUIL\_SIGNALEMENT | 5 points | Score de signalement qui masque un graff. |
@@ -171,7 +171,9 @@ Le serveur stocke `encre` et `encre_maj_le` pour chaque joueur et calcule le niv
 \text{encre\_actuelle} = \min\left(\text{ENCRE\_MAX},\ \text{encre} + \text{ENCRE\_MAX} \cdot \frac{\text{now} - \text{encre\_maj\_le}}{\text{RECHARGE\_ENCRE}}\right)
 ```
 
-Le coût d'un graff est la surface pulvérisée totale, recalculée par le serveur à partir des tracés (aire de la buse × longueur, plus la pulvérisation sur place). Le client affiche une estimation en direct pendant le dessin. Publication refusée si le coût dépasse l'encre disponible.
+Le coût d'un graff est la place qu'il occupe sur le mur : le nombre de ses cases × 256 px², recalculé par le serveur à partir des tracés, jamais plus qu'un réservoir plein. Repasser plusieurs fois au même endroit ne coûte rien de plus (décision du 17 décembre 2026, qui remplace le coût à la surface pulvérisée). Le client affiche une estimation en direct pendant le dessin. Publication refusée si le coût dépasse l'encre disponible.
+
+Un graff peut avoir un fond gratuit : une couleur unie qui remplit tout le rectangle de cases autour du dessin, sous la peinture. Le fond ne coûte rien en lui-même, mais le graff occupe alors tout ce rectangle (ses cases, son coût en encre et la zone protégée).
 
 ### Bombes
 
@@ -520,7 +522,7 @@ Les modèles se créent et se modifient dans la console. Au lancement : refus co
 ### Technique de la console
 
 - Pages `/admin` du même site, avec l'API `/admin/*` qui lit et écrit dans D1 et dans les Durable Objects des zones.
-- Accès protégé par Cloudflare Access : seuls les e-mails de l'équipe entrent, avec un code à usage unique.
+- Accès protégé par Cloudflare Access : seuls les e-mails de l'équipe entrent, avec un code à usage unique. Au MVP, remplacé par un code admin secret et un rôle gardé par le serveur (décision du 17 décembre 2026, voir « Décisions »).
 - Rôles : `admin` (tout) et `moderateur` (votes de validation, lecture des files).
 - Nouvelles tables D1 : `decisions` (journal), `modeles_message`, `messages`, `sanctions`.
 - La console est dans le MVP : sans elle, les contestations ne peuvent pas être traitées.
@@ -861,3 +863,12 @@ Le MVP est terminé quand chaque point ci-dessous est vérifié, sur ordinateur 
 | 2026-12-17 | Étape 5 : de loin, la page affiche l'aperçu de chaque zone et ne dessine plus un par un les graffs qu'il contient déjà ; les graffs plus récents que l'aperçu restent dessinés par-dessus. |
 | 2026-12-17 | Aplatissement reporté (le cahier le permet au MVP) : à faire si le nombre de graffs actifs par zone devient gênant. |
 | 2026-12-17 | À faire avant l'ouverture au public : la page télécharge encore tous les graffs du mur au démarrage. Il faudra ne charger que les graffs des zones proches de l'écran (la vue de loin passe déjà par les aperçus). |
+| 2026-12-17 | Fond gratuit : l'artiste choisit une couleur (palette ou roue) qui remplit tout le rectangle de cases autour de son dessin, sous la peinture, pour peindre couche par couche. Demande de l'utilisateur. Le fond grandit avec le dessin ; il se choisira dans le cadre réservé quand on choisira l'emplacement avant de peindre. |
+| 2026-12-17 | L'encre paie la place occupée sur le mur (les cases du graff), et non plus la peinture pulvérisée : repasser au même endroit ne coûte rien, « un graff fini, une bombe, et sa taille fixe l'encre » (demande de l'utilisateur). PX2\_PAR\_UNITE\_ENCRE = 16 384 : un réservoir plein suffit au plus grand graff possible, coulures comprises, et un graff ne coûte jamais plus qu'un réservoir. Un graff avec fond paie tout son rectangle : sinon quatre points aux coins et un fond réserveraient 1 024 × 1 024 px presque gratuitement. |
+| 2026-12-17 | Image modèle : bouton « Masquer le modèle » / « Montrer le modèle » à côté des modes, en dessin, pour voir le rendu sans elle en un geste. |
+| 2026-12-17 | Étape 6 : bâche, vote des modérateurs, signalements (graff et joueur), contestation, messages aux joueurs, journal et réglages vivent dans le Durable Object du mur (tables `decisions` et `reglages` en plus), comme les graffs et les joueurs. D1 reste prévu avec les comptes membres (V1.5). |
+| 2026-12-17 | Étape 6 : accès à la console par un code admin secret (CODE\_ADMIN, `Changer le code admin.bat`) qui fait de son joueur un admin ; le rôle est gardé et revérifié par le serveur à chaque demande. Cloudflare Access (cahier) n'est pas utilisé au MVP : l'équipe n'a pas encore d'adresses e-mail dédiées, et la gratuité et le fonctionnement d'Access sur une adresse .workers.dev sont à vérifier. À reconsidérer avant l'ouverture au public. |
+| 2026-12-17 | Étape 6 : un graff sous bâche n'est jamais envoyé en clair à un autre que son auteur, ni au robot de rendu, ni dans l'aperçu des réseaux sociaux (le serveur filtre, la page ne fait qu'afficher). Les modérateurs le voient dans la console, onglet « À valider ». |
+| 2026-12-17 | Étape 6 : seules les décisions de l'équipe (admin) vont au journal ; les avis des modérateurs et les signalements figurent dans l'historique de chaque cas. Les modérateurs ne voient que l'accueil, « À valider » et la lecture des cas. |
+| 2026-12-17 | Étape 6 : paramètres ajoutés SEUIL\_SIGNALEMENT\_MITIGE (2) et DELAI\_SIGNALEMENT\_MITIGE (24 h) pour la file « Signalements mitigés ». TAILLE\_CELLULE et TAILLE\_ZONE ne se changent pas depuis la console (les graffs existants en dépendent). Action « Garder » : l'admin remet à zéro le score de signalement d'un graff qu'il juge correct. |
+| 2026-12-17 | Étape 6, reporté : la bombe gagnée pour 20 votes de modération alignés, et le signal « comptes possiblement liés » (il viendra avec les comptes membres). Au MVP tout le monde signale avec le poids visiteur (0,25) : il faut 20 signalements pour masquer un graff ; pour l'alpha entre proches, SEUIL\_SIGNALEMENT peut être baissé dans la console. |

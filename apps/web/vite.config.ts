@@ -7,6 +7,7 @@ export default defineConfig({
       input: {
         accueil: resolve(__dirname, "index.html"),
         bacASable: resolve(__dirname, "bac-a-sable/index.html"),
+        console: resolve(__dirname, "admin/index.html"),
       },
     },
   },

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>GraffWall — console</title>
+    <link rel="stylesheet" href="/src/admin/style.css" />
+  </head>
+  <body>
+    <header>
+      <strong class="logo">GraffWall</strong> <span>Console</span>
+      <nav id="onglets" hidden>
+        <button data-vue="accueil">Accueil</button>
+        <button data-vue="a_valider">À valider</button>
+        <button data-vue="joueurs" class="admin">Joueurs</button>
+        <button data-vue="moderateurs" class="admin">Modérateurs</button>
+        <button data-vue="parametres" class="admin">Paramètres</button>
+        <button data-vue="modeles" class="admin">Modèles de message</button>
+        <button data-vue="journal" class="admin">Journal</button>
+      </nav>
+      <span id="qui"></span>
+      <label id="choix-local" hidden>Agir comme <select id="joueur-local"></select></label>
+      <a href="/">Retour au mur</a>
+    </header>
+    <main id="contenu"><p>Chargement…</p></main>
+    <script type="module" src="/src/admin/main.ts"></script>
+  </body>
+</html>

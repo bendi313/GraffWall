@@ -59,3 +59,26 @@ button.danger { border-color: #a3001b; color: #ff9e8a; }
 #session .erreur { color: #ff7a7a; min-height: 1.2em; font-size: 0.9rem; }
 #carte .groupe + .groupe { margin-top: 6px; }
 #carte .soutien { margin: 8px 0 0; color: #ff4fa3; font-weight: 600; }
+
+/* Étape 6 : modération, messages, fond */
+#boite { position: relative; }
+#boite.nouveau { background: #ff4fa3; color: #111; font-weight: 700; }
+#lien-console { color: #ff4fa3; font-weight: 700; text-decoration: none; padding: 4px 8px; border: 1px solid #ff4fa3; border-radius: 6px; }
+#carte .discret button { font-size: 12px; opacity: 0.8; }
+#carte .attente { color: #f2c500; }
+.motifs { display: grid; gap: 6px; margin: 8px 0; }
+.motifs label { display: flex; gap: 8px; align-items: center; }
+#dlg-messages { max-width: min(560px, 94vw); }
+#liste-messages { max-height: 55vh; overflow: auto; display: grid; gap: 10px; margin: 8px 0; }
+#liste-messages article { background: #222; border-radius: 8px; padding: 10px; }
+#liste-messages article.non-lu { border-left: 4px solid #ff4fa3; }
+#liste-messages time { color: #999; font-size: 12px; }
+#liste-messages p { margin: 6px 0; white-space: pre-wrap; }
+#form-contester label { display: grid; gap: 4px; margin: 6px 0; }
+#form-contester textarea { width: 100%; box-sizing: border-box; }
+.pastille { display: inline-block; width: 18px; height: 18px; border-radius: 4px; border: 1px solid #888; vertical-align: middle; background: repeating-linear-gradient(45deg, #444 0 4px, #222 4px 8px); }
+#dlg-signaler, #dlg-messages { background: #1b1b1b; color: #eee; border: 1px solid #ff4fa3; border-radius: 14px; padding: 18px 20px; width: min(520px, calc(100vw - 24px)); }
+#dlg-signaler::backdrop, #dlg-messages::backdrop { background: #000b; }
+#dlg-signaler h2, #dlg-messages h2 { margin: 0 0 8px; color: #ff4fa3; }
+#dlg-signaler .erreur, #dlg-messages .erreur { color: #ff7a7a; min-height: 1.2em; font-size: 0.9rem; }
+#dlg-messages select, #dlg-messages textarea { background: #111; color: #eee; border: 1px solid #444; border-radius: 8px; padding: 6px; }

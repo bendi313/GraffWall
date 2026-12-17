@@ -1,6 +1,7 @@
 import { assemblerParametres, type Graff, type Point } from "@graff-wall/shared";
 import { describe, expect, it } from "vitest";
-import { calculerEmpreinte, celluleDeCle } from "./empreinte.js";
+import { calculerEmpreinte, celluleDeCle, rectangleDesCellules } from "./empreinte.js";
+import { coutGraff } from "./encre.js";
 
 const P = assemblerParametres();
 const MUR = { largeur: 512, hauteur: 512 };
@@ -92,5 +93,39 @@ describe("encre et pochoirs", () => {
     const g = trait(0, 1000, 300, 2000, 20);
     g.traces[0]!.pochoir = { id: "etoile", x: 500, y: 600, taille: 200, angle: 0 };
     expect(calculerEmpreinte(g, { x: 0, y: 0 }, MUR, P).surfacePx2).toBe(0);
+  });
+});
+
+describe("fond gratuit", () => {
+  it("un graff avec fond occupe tout le rectangle de cases autour de son dessin", () => {
+    const deux: Graff = {
+      graine: 1,
+      traces: [
+        { couleur: "#000000", buse: 10, points: [{ x: 50, y: 50, t: 0, p: 200 }, { x: 52, y: 50, t: 16, p: 200 }] },
+        { couleur: "#000000", buse: 10, points: [{ x: 300, y: 200, t: 0, p: 200 }, { x: 302, y: 200, t: 16, p: 200 }] },
+      ],
+    };
+    const sans = calculerEmpreinte(deux, { x: 0, y: 0 }, { largeur: 4096, hauteur: 4096 }, P).cellules;
+    const avec = calculerEmpreinte({ ...deux, fond: "#123456" }, { x: 0, y: 0 }, { largeur: 4096, hauteur: 4096 }, P).cellules;
+    expect(avec).toEqual(rectangleDesCellules(sans));
+    expect(avec.length).toBeGreaterThan(sans.length * 3);
+    const xs = sans.map((c) => celluleDeCle(c).cx), ys = sans.map((c) => celluleDeCle(c).cy);
+    expect(avec.length).toBe((Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...ys) - Math.min(...ys) + 1));
+  });
+
+  it("repasser au même endroit ne coûte rien de plus : le coût suit les cases", () => {
+    const une = trait(100, 400, 300, 1000, 20);
+    const trois: Graff = { graine: 1, traces: [...une.traces, ...une.traces, ...une.traces] };
+    const a = calculerEmpreinte(une, { x: 0, y: 0 }, MUR, P), b = calculerEmpreinte(trois, { x: 0, y: 0 }, MUR, P);
+    expect(coutGraff(b.cellules.length, P)).toBe(coutGraff(a.cellules.length, P));
+    expect(b.surfacePx2).toBeGreaterThan(a.surfacePx2 * 2);
+  });
+
+  it("le plus grand graff possible, avec fond, tient dans un réservoir plein", () => {
+    const coin = (x: number, y: number) => ({ couleur: "#000000", buse: P.BUSE_MAX, points: [{ x, y, t: 0, p: 255 }, { x, y, t: 3000, p: 255 }] });
+    const g: Graff = { graine: 7, fond: "#000000", traces: [coin(0, 0), coin(P.TAILLE_MAX_GRAFF, P.TAILLE_MAX_GRAFF)] };
+    const e = calculerEmpreinte(g, { x: 2000, y: 2000 }, { largeur: 1024, hauteur: 1024 }, P);
+    expect(coutGraff(e.cellules.length, P)).toBeLessThanOrEqual(P.ENCRE_MAX);
+    expect(e.cellules.length * 256).toBeLessThanOrEqual(P.ENCRE_MAX * P.PX2_PAR_UNITE_ENCRE * 1.15);
   });
 });

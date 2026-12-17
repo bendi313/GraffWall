@@ -4,7 +4,7 @@
 // personne ne parle, pour ne pas consommer de calcul).
 
 import { DurableObject } from "cloudflare:workers";
-import { CoeurMur, nettoyerNom, type Depot, type EnregistrementGraff, type Joueur } from "@graff-wall/serveur";
+import { CoeurMur, nettoyerNom, STATUTS_EN_MEMOIRE, traiterConsole, type Decision, type Depot, type EnregistrementGraff, type Joueur, type RequeteConsole } from "@graff-wall/serveur";
 import {
   assemblerParametres,
   compacterTraces,
@@ -34,10 +34,38 @@ class DepotSql implements Depot {
     sql.exec(`CREATE TABLE IF NOT EXISTS traces (id TEXT PRIMARY KEY, donnees TEXT NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS joueurs (id TEXT PRIMARY KEY, donnees TEXT NOT NULL)`);
     // Images calculées par GitHub Actions : aperçus des zones (dézoom) et image de chaque graff (partage).
+    // Journal des décisions de l'équipe (rien ne s'efface) et réglages modifiés depuis la console.
+    sql.exec(`CREATE TABLE IF NOT EXISTS decisions (id TEXT PRIMARY KEY, le INTEGER NOT NULL, donnees TEXT NOT NULL)`);
+    sql.exec(`CREATE INDEX IF NOT EXISTS decisions_le ON decisions (le)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, donnees TEXT NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS apercus (cle TEXT PRIMARY KEY, type TEXT NOT NULL, mime TEXT NOT NULL, signature TEXT NOT NULL, maj_le INTEGER NOT NULL, donnees BLOB NOT NULL)`);
   }
   async chargerGraffs() {
-    return this.sql.exec<{ donnees: string }>(`SELECT donnees FROM graffs WHERE statut = 'actif' ORDER BY publie_le`).toArray().map((r) => JSON.parse(r.donnees) as EnregistrementGraff);
+    const statuts = STATUTS_EN_MEMOIRE.map((s) => `'${s}'`).join(", ");
+    return this.sql.exec<{ donnees: string }>(`SELECT donnees FROM graffs WHERE statut IN (${statuts}) ORDER BY publie_le`).toArray().map((r) => JSON.parse(r.donnees) as EnregistrementGraff);
+  }
+  async lireGraff(id: string) {
+    const r = this.sql.exec<{ donnees: string }>(`SELECT donnees FROM graffs WHERE id = ?`, id).toArray()[0];
+    return r ? (JSON.parse(r.donnees) as EnregistrementGraff) : undefined;
+  }
+  async effacerTraces(id: string) {
+    this.sql.exec(`DELETE FROM traces WHERE id = ?`, id);
+  }
+  async ajouterDecision(d: Decision) {
+    this.sql.exec(`INSERT INTO decisions (id, le, donnees) VALUES (?, ?, ?)`, d.id, d.le, JSON.stringify(d));
+  }
+  async lireDecisions(limite: number, avant?: number) {
+    return this.sql
+      .exec<{ donnees: string }>(`SELECT donnees FROM decisions WHERE le < ? ORDER BY le DESC LIMIT ?`, avant ?? Number.MAX_SAFE_INTEGER, limite)
+      .toArray()
+      .map((r) => JSON.parse(r.donnees) as Decision);
+  }
+  async lireReglage<T>(cle: string) {
+    const r = this.sql.exec<{ donnees: string }>(`SELECT donnees FROM reglages WHERE cle = ?`, cle).toArray()[0];
+    return r ? (JSON.parse(r.donnees) as T) : undefined;
+  }
+  async ecrireReglage(cle: string, valeur: unknown) {
+    this.sql.exec(`INSERT OR REPLACE INTO reglages (cle, donnees) VALUES (?, ?)`, cle, JSON.stringify(valeur));
   }
   async chargerJoueurs() {
     return this.sql.exec<{ donnees: string }>(`SELECT donnees FROM joueurs`).toArray().map((r) => JSON.parse(r.donnees) as Joueur);
@@ -71,26 +99,36 @@ export class Mur extends DurableObject {
     void ctx.blockConcurrencyWhile(() => this.coeur.charger());
   }
 
+  /** Envoie un message à toutes les pages ouvertes ; un graff sous bâche n'est envoyé en clair qu'à son auteur. */
   private diffuser(m: MessageDirect): void {
-    const texte = JSON.stringify(m.type === "graff_publie" ? { ...m, graff: pourEnvoi(m.graff) } : m);
-    for (const ws of this.ctx.getWebSockets()) {
+    const envoyer = (ws: WebSocket, texte: string) => {
       try {
         ws.send(texte);
       } catch {
         // page partie entre-temps
       }
+    };
+    if (m.type === "graff_publie" && m.graff.statut === "en_attente") {
+      const clair = JSON.stringify({ ...m, graff: pourEnvoi(m.graff) });
+      const bache = JSON.stringify({ ...m, graff: { ...m.graff, traces: [] } });
+      for (const ws of this.ctx.getWebSockets()) envoyer(ws, this.ctx.getTags(ws).includes(m.graff.auteurId) ? clair : bache);
+      return;
     }
+    const texte = JSON.stringify(m.type === "graff_publie" ? { ...m, graff: pourEnvoi(m.graff) } : m);
+    for (const ws of this.ctx.getWebSockets()) envoyer(ws, texte);
   }
 
   async fetch(requete: Request): Promise<Response> {
     const url = new URL(requete.url);
     const joueur = requete.headers.get("x-joueur") ?? "";
     const route = `${requete.method} ${url.pathname}`;
+    this.coeur.adresse ||= requete.headers.get("x-origine") ?? "";
 
     if (route === "GET /direct") {
       if (requete.headers.get("upgrade") !== "websocket") return new Response("WebSocket attendu", { status: 426 });
       const { 0: client, 1: serveur } = new WebSocketPair();
-      this.ctx.acceptWebSocket(serveur);
+      // L'étiquette (le joueur) sert à n'envoyer un graff sous bâche en clair qu'à son auteur.
+      this.ctx.acceptWebSocket(serveur, joueur ? [joueur] : []);
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -105,7 +143,7 @@ export class Mur extends DurableObject {
     // ---------- Routes publiques (aperçus pour les réseaux sociaux) ----------
     const fiche = /^GET \/fiche\/([\w-]{1,64})$/.exec(route);
     if (fiche) {
-      const f = this.coeur.fichesActives().find((g) => g.id === fiche[1]);
+      const f = this.coeur.fichesVisibles().find((g) => g.id === fiche[1] && g.statut === "actif");
       return f ? json({ auteurNom: f.auteurNom, immunityEnd: f.immunityEnd, likes: f.likes, maintenant: Date.now() }) : json({ ok: false }, 404);
     }
     const image = /^GET \/apercu\/((?:zone|graff):[\w-]{1,64})$/.exec(route);
@@ -121,7 +159,7 @@ export class Mur extends DurableObject {
     // ---------- Robot de rendu (GitHub Actions), authentifié par le Worker ----------
     if (route === "GET /robot/graffs") {
       const signatures = Object.fromEntries(this.sql.exec<{ cle: string; signature: string }>(`SELECT cle, signature FROM apercus`).toArray().map((r) => [r.cle, r.signature]));
-      return json({ maintenant: Date.now(), parametres: this.coeur.P, graffs: (await this.coeur.graffsActifs()).map(pourEnvoi), signatures });
+      return json({ maintenant: Date.now(), parametres: this.coeur.P, graffs: (await this.coeur.graffsAffiches()).map(pourEnvoi), signatures });
     }
     const depot = /^PUT \/robot\/apercu\/((zone|graff):[\w-]{1,64})$/.exec(route);
     if (depot) {
@@ -139,7 +177,7 @@ export class Mur extends DurableObject {
 
     if (route === "GET /etat") return json({ ...(await this.coeur.etat(joueur)), parametres: this.coeur.P });
 
-    if (route === "GET /graffs") return json({ graffs: (await this.coeur.graffsActifs()).map(pourEnvoi) });
+    if (route === "GET /graffs") return json({ graffs: (await this.coeur.graffsVisibles(joueur)).map(pourEnvoi) });
 
     if (route === "POST /graffs") {
       const corps = await requete.json<Record<string, unknown>>().catch(() => undefined);
@@ -159,6 +197,34 @@ export class Mur extends DurableObject {
       const r = await this.coeur.voter(joueur, vote[1]!, corps.sens as "like" | "dislike");
       return json(r, r.ok ? 200 : 409);
     }
+
+    // ---------- Modération côté joueurs ----------
+    const corps = async () => (await requete.json<Record<string, unknown>>().catch(() => ({}))) as Record<string, unknown>;
+    const reponse = (r: { ok: boolean }) => json(r, r.ok ? 200 : 409);
+
+    const signal = /^POST \/signaler\/([\w-]{1,64})$/.exec(route);
+    if (signal) return reponse(await this.coeur.signalerGraff(joueur, signal[1]!, (await corps()).motif as never));
+    const signalJoueur = /^POST \/signaler-joueur\/([\w-]{1,64})$/.exec(route);
+    if (signalJoueur) return reponse(await this.coeur.signalerJoueur(joueur, signalJoueur[1]!, (await corps()).motif as never));
+    const contestation = /^POST \/contester\/([\w-]{1,64})$/.exec(route);
+    if (contestation) {
+      const c = await corps();
+      return reponse(await this.coeur.contester(joueur, contestation[1]!, c.raison as never, String(c.message ?? "")));
+    }
+    if (route === "GET /messages") return json({ ok: true, messages: this.coeur.lireMessages(joueur) });
+    if (route === "POST /messages/lus") {
+      await this.coeur.marquerLus(joueur);
+      return json({ ok: true });
+    }
+
+    // ---------- Console (le rôle est vérifié par le cœur) ----------
+    if (route === "POST /console") {
+      const c = await corps();
+      if (typeof c.action !== "string") return json({ ok: false, motif: "Action manquante." }, 400);
+      return reponse(await traiterConsole(this.coeur, joueur, c as RequeteConsole));
+    }
+    // Le Worker a déjà vérifié le code CODE_ADMIN.
+    if (route === "POST /devenir-admin") return reponse(await this.coeur.devenirAdmin(joueur));
 
     return json({ ok: false, motif: "Route inconnue." }, 404);
   }

@@ -2,6 +2,12 @@
 
 import type { Graff, PochoirPose, Point, Trace } from "./graff.js";
 
+/**
+ * en_attente : sous bâche, en attente des modérateurs ; actif : sur le mur ;
+ * refuse, masque : retiré (contestable) ; efface : usé ; supprime : supprimé par l'admin.
+ */
+export type StatutGraff = "en_attente" | "actif" | "refuse" | "masque" | "efface" | "supprime";
+
 /** Un graff publié, sans ses tracés (ce que le serveur garde en mémoire). */
 export interface FicheGraff {
   id: string;
@@ -19,12 +25,17 @@ export interface FicheGraff {
   immunityEnd: number;
   dernierLike: number | null;
   usureAvancee: number;
-  statut: "actif" | "efface";
+  statut: StatutGraff;
   likes: number;
   dislikes: number;
+  /** Couleur de fond gratuite, si l'artiste en a choisi une. */
+  fond?: string;
 }
 
-/** Un graff publié, avec ses tracés : de quoi le dessiner. */
+/**
+ * Un graff publié, avec ses tracés : de quoi le dessiner. Pour un graff sous
+ * bâche, seul son auteur reçoit les tracés : les autres reçoivent une liste vide.
+ */
 export interface GraffPublie extends FicheGraff {
   traces: Trace[];
 }
@@ -42,7 +53,7 @@ export interface DemandePublication extends Graff {
 export type MessageDirect =
   | { type: "graff_publie"; graff: GraffPublie }
   | { type: "graff_maj"; maj: MajGraff }
-  | { type: "graff_retire"; id: string; motif: "efface" | "masque" };
+  | { type: "graff_retire"; id: string; motif: "efface" | "masque" | "refuse" | "supprime" };
 
 // ---------- Tracés en binaire compact ----------
 // Par point : x et y (entiers 16 bits signés, relatifs à l'origine), t (32 bits),

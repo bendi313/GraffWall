@@ -3,8 +3,9 @@
 // en mode local avec joueurs d'essai et horloge avançable.
 
 import { boiteDesCellules, LETTRES_ALPHABET, PALETTE, POCHOIRS, trouverPochoir, type GraffAPoser, type IdSurface, type Region, type Surface } from "@graff-wall/engine";
-import { coutEncre, estImmunise, immuniteRestante, opacite, remplissageHalo } from "@graff-wall/rules";
-import type { ConfigMur, GraffPublie, IdSurfaceMur, PochoirPose } from "@graff-wall/shared";
+import { coutGraff, estImmunise, immuniteRestante, opacite, remplissageHalo } from "@graff-wall/rules";
+import { MOTIFS_GRAFF, MOTIFS_JOUEUR, RAISONS_CONTESTATION, type ConfigMur, type GraffPublie, type IdSurfaceMur, type MotifGraff, type MotifJoueur, type PochoirPose, type RaisonContestation } from "@graff-wall/shared";
+import type { EtatJoueur } from "./serveur.js";
 import murJson from "../../../../config/wall.json";
 import { Brouillon } from "./brouillon.js";
 import { Camera } from "./camera.js";
@@ -149,13 +150,23 @@ function texteHorloge(): string {
   return d ? `${heure} (+${Math.round(d / 3_600_000)} h)` : heure;
 }
 
-let dernierEtat: { encre: number; bombes: number; publiesAujourdhui: number } | undefined;
+let dernierEtat: EtatJoueur | undefined;
+let sanctionMontree = false;
 async function majEtat(): Promise<void> {
   const e = await serveur.etat();
   mesVotes = new Set(e.mesVotes);
   dernierEtat = e;
   afficherEtat();
   majCarte();
+  // Messages de l'équipe, lien vers la console pour l'équipe et les modérateurs.
+  const b = $("boite");
+  b.classList.toggle("nouveau", e.messagesNonLus > 0);
+  $("boite-nombre").textContent = e.messagesNonLus ? String(e.messagesNonLus) : "";
+  $("lien-console").hidden = !e.role;
+  if ((e.banni || e.suspenduJusqua) && !sanctionMontree) {
+    sanctionMontree = true;
+    message(e.banni ? "Ton compte est banni : tu peux regarder le mur, mais plus peindre ni voter." : `Ton compte est suspendu jusqu'au ${new Date(e.suspenduJusqua!).toLocaleString("fr-BE")}. Regarde tes messages.`, 8000);
+  }
 }
 
 function afficherEtat(): void {
@@ -176,8 +187,9 @@ function estimation(): number {
 }
 
 function majBrouillon(): void {
-  const e = brouillon.empreinte(serveur.limites);
-  coutBrouillon = e ? coutEncre(e.surfacePx2, P) : 0;
+  // L'encre paie la place occupée sur le mur (les cases), pas le nombre de couches.
+  const e = brouillon.empreinte();
+  coutBrouillon = e ? coutGraff(e.cellules.length, P) : 0;
   $<HTMLButtonElement>("publier").disabled = brouillon.vide;
   dessinerSurcouche();
   afficherEtat();
@@ -190,6 +202,10 @@ function message(texte: string, duree = 4000): void {
   m.hidden = false;
   clearTimeout(minuterieMessage);
   minuterieMessage = window.setTimeout(() => (m.hidden = true), duree);
+}
+
+function echapper(t: string): string {
+  return t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 function duree(ms: number): string {
@@ -207,16 +223,28 @@ function majCarte(): void {
     return;
   }
   const maintenant = serveur.maintenant();
-  const auteur = g.auteurNom || "anonyme";
+  const auteur = echapper(g.auteurNom || "anonyme");
   const { likes, dislikes } = g;
   const reste = immuniteRestante(g.immunityEnd, maintenant);
+  const sien = g.auteurId === serveur.joueurId;
+  const sousBache = g.statut === "en_attente";
+  $("carte-partage").hidden = sousBache;
+  $("carte-signaler").hidden = sien || sousBache;
+  for (const id of ["like", "dislike"]) $(id).hidden = sousBache;
+  if (sousBache) {
+    $("carte-texte").innerHTML = sien
+      ? `<strong class="attente">Ton graff, en attente de validation</strong><br>Les modérateurs vont le regarder. En attendant, toi seul le vois : les autres voient une bâche, et l'emplacement t'est réservé. Sa protection de ${duree(P.IMMUNITE_DEPART)} démarrera à la validation.`
+      : `<strong class="attente">Bâche : graff en attente de validation</strong><br>Un graff de ${auteur} attend l'avis des modérateurs. L'emplacement est réservé.`;
+    carte.hidden = false;
+    return;
+  }
   $("carte-texte").innerHTML =
     `<strong>Graff de ${auteur}</strong>, publié il y a ${duree(maintenant - g.publieLe)}<br>` +
     (reste > 0 ? `Protégé encore ${duree(reste)}` : "Plus protégé : on peut peindre dessus") +
     `<div class="halo"><div style="width:${100 * remplissageHalo(g.immunityEnd, maintenant, P)}%"></div></div>` +
     `Opacité ${Math.round(100 * opacite(g, maintenant, P))} % · ${likes} like(s), ${dislikes} dislike(s)` +
     (arriveeParLien === g.id && g.auteurId !== serveur.joueurId ? `<p class="soutien">Soutiens ce graff : chaque like prolonge sa protection.</p>` : "");
-  const aVote = mesVotes.has(g.id), sien = g.auteurId === serveur.joueurId;
+  const aVote = mesVotes.has(g.id);
   for (const id of ["like", "dislike"]) {
     const b = $<HTMLButtonElement>(id);
     b.disabled = aVote || sien;
@@ -482,7 +510,7 @@ $("bouton-outils").addEventListener("click", () => {
 
 const choixJoueur = $<HTMLSelectElement>("joueur");
 if (local) {
-  for (const j of JOUEURS_DE_TEST) choixJoueur.add(new Option(j.nom, j.id));
+  for (const j of JOUEURS_DE_TEST) choixJoueur.add(new Option(`${j.nom}${j.role === "admin" ? " (admin)" : j.role ? " (modérateur)" : " (sous bâche)"}`, j.id));
   choixJoueur.value = local.joueurId;
 } else {
   // En ligne : pas de changement de joueur ni d'horloge, on affiche le pseudo.
@@ -597,7 +625,7 @@ $("effacer").addEventListener("click", () => {
 
 $("publier").addEventListener("click", async () => {
   const d = brouillon.donnees();
-  const e = brouillon.empreinte(serveur.limites);
+  const e = brouillon.empreinte();
   if (!d || !e) return;
   const bouton = $<HTMLButtonElement>("publier");
   bouton.disabled = true;
@@ -611,7 +639,10 @@ $("publier").addEventListener("click", async () => {
     selection = r.graff;
     scene.selectionner(selection, cam);
     majCarte();
-    let texte = `Publié ! Ton graff est protégé ${duree(P.IMMUNITE_DEPART)}. Chaque like prolonge sa protection.`;
+    let texte =
+      r.graff.statut === "en_attente"
+        ? "Publié sous bâche : les modérateurs vont le valider. En attendant, toi seul le vois ; les autres voient une bâche et l'emplacement t'est réservé."
+        : `Publié ! Ton graff est protégé ${duree(P.IMMUNITE_DEPART)}. Chaque like prolonge sa protection.`;
     if (modele?.visible) {
       modele.visible = false;
       majModele();
@@ -659,6 +690,107 @@ $("vider-mur").addEventListener("click", async () => {
   majMur();
 });
 
+// Fond gratuit : une couleur unie qui remplit le rectangle autour du dessin.
+function majFond(): void {
+  const a = $("fond-apercu");
+  a.style.background = brouillon.fond ?? "";
+  a.title = brouillon.fond ? `Fond ${brouillon.fond}` : "Pas de fond";
+  $("fond-aucun").toggleAttribute("disabled", !brouillon.fond);
+}
+$("fond-couleur").addEventListener("click", () => {
+  brouillon.definirFond(outil.couleur);
+  majFond();
+  if (brouillon.vide) message("Fond choisi : il apparaîtra dès ton premier trait, et grandira avec ton dessin.");
+});
+$<HTMLInputElement>("fond-libre").addEventListener("input", (e) => {
+  brouillon.definirFond((e.target as HTMLInputElement).value);
+  majFond();
+});
+$("fond-aucun").addEventListener("click", () => {
+  brouillon.definirFond(undefined);
+  majFond();
+});
+
+// ---------- Signaler, messages, contester ----------
+
+let signalement: { type: "graff"; id: string } | { type: "joueur"; id: string; nom: string } | undefined;
+function ouvrirSignalement(s: NonNullable<typeof signalement>): void {
+  signalement = s;
+  const motifs: Record<string, string> = s.type === "graff" ? MOTIFS_GRAFF : MOTIFS_JOUEUR;
+  $("signaler-titre").textContent = s.type === "graff" ? "Signaler ce graff" : `Signaler ${s.nom}`;
+  $("signaler-aide").textContent =
+    s.type === "graff"
+      ? "Pour un contenu interdit seulement. Pour dire que tu n'aimes pas, utilise Dislike. Au-delà d'un seuil de signalements, le graff est masqué et l'équipe vérifie."
+      : "Pour un comportement contraire aux règles. Ton signalement part à l'équipe, qui décide : rien n'est automatique.";
+  $("signaler-motifs").innerHTML = Object.entries(motifs)
+    .map(([k, v], i) => `<label><input type="radio" name="motif" value="${k}" ${i === 0 ? "checked" : ""}> ${v}</label>`)
+    .join("");
+  $("signaler-erreur").textContent = "";
+  $<HTMLDialogElement>("dlg-signaler").showModal();
+}
+$("signaler").addEventListener("click", () => selection && ouvrirSignalement({ type: "graff", id: selection.id }));
+$("signaler-auteur").addEventListener("click", () => selection && ouvrirSignalement({ type: "joueur", id: selection.auteurId, nom: selection.auteurNom }));
+$("signaler-annuler").addEventListener("click", () => $<HTMLDialogElement>("dlg-signaler").close());
+$<HTMLFormElement>("form-signaler").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const s = signalement;
+  const motif = $<HTMLFormElement>("form-signaler").querySelector<HTMLInputElement>("input[name=motif]:checked")?.value;
+  if (!s || !motif) return;
+  const r = await (s.type === "graff" ? serveur.signaler(s.id, motif as MotifGraff) : serveur.signalerJoueur(s.id, motif as MotifJoueur)).catch(() => ({ ok: false as const, motif: "Pas de connexion au serveur." }));
+  if (!r.ok) {
+    $("signaler-erreur").textContent = r.motif;
+    return;
+  }
+  $<HTMLDialogElement>("dlg-signaler").close();
+  message("masque" in r && r.masque ? "Merci. Ce graff est masqué en attendant la vérification de l'équipe." : "Merci, ton signalement est enregistré.");
+  majMur();
+});
+
+const raison = $<HTMLSelectElement>("contester-raison");
+for (const [k, v] of Object.entries(RAISONS_CONTESTATION)) raison.add(new Option(v, k));
+let graffConteste: string | undefined;
+async function ouvrirMessages(): Promise<void> {
+  const liste = await serveur.messages().catch(() => []);
+  $("form-contester").hidden = true;
+  $("liste-messages").innerHTML = liste.length
+    ? liste
+        .map(
+          (m) =>
+            `<article class="${m.lu ? "" : "non-lu"}"><time>${new Date(m.le).toLocaleString("fr-BE")}</time><h3>${echapper(m.titre)}</h3><p>${echapper(m.texte)}</p>` +
+            (m.contestable ? `<button data-contester="${m.graffId}">Contester</button>` : "") +
+            "</article>",
+        )
+        .join("")
+    : "<p>Aucun message pour l'instant.</p>";
+  $("liste-messages").querySelectorAll<HTMLButtonElement>("[data-contester]").forEach((b) =>
+    b.addEventListener("click", () => {
+      graffConteste = b.dataset.contester;
+      $("contester-erreur").textContent = "";
+      $<HTMLTextAreaElement>("contester-message").value = "";
+      $("form-contester").hidden = false;
+    }),
+  );
+  $<HTMLDialogElement>("dlg-messages").showModal();
+  if (liste.some((m) => !m.lu)) {
+    await serveur.marquerLus().catch(() => undefined);
+    void majEtat();
+  }
+}
+$("boite").addEventListener("click", () => void ouvrirMessages());
+$("fermer-messages").addEventListener("click", () => $<HTMLDialogElement>("dlg-messages").close());
+$("contester-annuler").addEventListener("click", () => ($("form-contester").hidden = true));
+$<HTMLFormElement>("form-contester").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!graffConteste) return;
+  const r = await serveur.contester(graffConteste, raison.value as RaisonContestation, $<HTMLTextAreaElement>("contester-message").value).catch(() => ({ ok: false as const, motif: "Pas de connexion au serveur." }));
+  if (!r.ok) {
+    $("contester-erreur").textContent = r.motif;
+    return;
+  }
+  message("Contestation envoyée : l'équipe va regarder ton graff.");
+  await ouvrirMessages();
+});
+
 // ---------- Image modèle (calque d'aide, jamais publié) ----------
 
 // Le modèle n'est montré qu'en mode dessin, n'est jamais envoyé au serveur, et se cache après chaque publication.
@@ -701,6 +833,11 @@ function majBoutonPlacer(): void {
   const b = $("mode-placer");
   b.hidden = !outil.pochoir && !modele;
   b.textContent = cible === "modele" ? "Placer le modèle" : "Placer le pochoir";
+  // Bouton rapide, à côté des modes : masquer ou remontrer le modèle pour voir le rendu sans lui.
+  const v = $("modele-bascule");
+  v.hidden = !modele || mode === "explorer";
+  v.textContent = modele?.visible ? "Masquer le modèle" : "Montrer le modèle";
+  v.classList.toggle("actif", Boolean(modele?.visible));
 }
 
 function majModele(sauver = true): void {
@@ -710,6 +847,7 @@ function majModele(sauver = true): void {
     $<HTMLInputElement>("modele-taille").value = String(modele.taille);
     $("modele-voir").textContent = modele.visible ? "Cacher" : "Montrer";
   }
+  majBoutonPlacer();
   placerModele();
   if (sauver) void (modele ? stockage.ecrire("divers", "modele", modele) : stockage.effacer("divers", "modele"));
 }
@@ -757,9 +895,15 @@ $("modele-placer").addEventListener("click", () => {
   majModele();
   choisirMode("placer");
 });
-$("modele-voir").addEventListener("click", () => {
-  if (modele) (modele.visible = !modele.visible), majModele();
-});
+function basculerModele(): void {
+  if (!modele) return;
+  modele.visible = !modele.visible;
+  if (!modele.visible && mode === "placer" && cible === "modele") choisirMode("peindre");
+  majModele();
+  dessinerSurcouche();
+}
+$("modele-voir").addEventListener("click", basculerModele);
+$("modele-bascule").addEventListener("click", basculerModele);
 $("modele-retirer").addEventListener("click", () => {
   modele = undefined;
   $<HTMLInputElement>("modele-fichier").value = "";
@@ -838,13 +982,15 @@ $("exporter-brouillon").addEventListener("click", async () => {
   }
   const r = c.actuel;
   const m = 48; // le spray déborde du tracé
-  telecharger(await imageDe(d, { x: r.x - m, y: r.y - m, largeur: r.l + 2 * m, hauteur: r.h + 2 * m }, "carre", "Brouillon en cours"), "graffwall-brouillon.png");
+  const cellules = d.fond ? brouillon.empreinte()?.cellules : undefined; // pour dessiner le fond
+  telecharger(await imageDe({ ...d, ...(cellules ? { cellules } : {}) }, { x: r.x - m, y: r.y - m, largeur: r.l + 2 * m, hauteur: r.h + 2 * m }, "carre", "Brouillon en cours"), "graffwall-brouillon.png");
 });
 
 // ---------- C'est parti ----------
 void majEtat();
 
 await brouillon.charger();
+majFond();
 brouillon.positionner(cam);
 majMur();
 majBrouillon();

@@ -16,6 +16,8 @@ interface Env {
   CLE_ROBOT?: string;
   SECRET_JETON?: string;
   CODE_ALPHA?: string;
+  /** Code qui fait de son joueur un admin de la console (à garder pour l'équipe). */
+  CODE_ADMIN?: string;
 }
 
 const COOKIE = "gw_jeton";
@@ -61,6 +63,14 @@ async function pageGraff(requete: Request, env: Env, id: string, stub: DurableOb
     .on("head", { element: (e) => void e.append(`${meta}<meta name="description" content="${echapper(description)}">`, { html: true }) })
     .on("title", { element: (e) => void e.setInnerContent(titre) })
     .transform(page);
+}
+
+/** Compare deux textes sans laisser deviner, au temps de réponse, combien de caractères sont justes. */
+function egaux(a: string, b: string): boolean {
+  const ea = new TextEncoder().encode(a), eb = new TextEncoder().encode(b);
+  let d = ea.length ^ eb.length;
+  for (let i = 0; i < Math.max(ea.length, eb.length); i++) d |= (ea[i] ?? 0) ^ (eb[i] ?? 0);
+  return d === 0;
 }
 
 function lireCookie(requete: Request, nom: string): string | undefined {
@@ -111,7 +121,7 @@ export default {
     if (Number(requete.headers.get("content-length") ?? 0) > TAILLE_MAX_REQUETE) return json({ ok: false, motif: "Envoi trop gros." }, 413);
 
     const versMur = (methode: string, route: string, joueur: string, corps?: BodyInit | null) =>
-      stub.fetch(new Request(`https://mur${route}`, { method: methode, headers: { "x-joueur": joueur, "content-type": "application/json" }, body: corps ?? null }));
+      stub.fetch(new Request(`https://mur${route}`, { method: methode, headers: { "x-joueur": joueur, "x-origine": url.origin, "content-type": "application/json" }, body: corps ?? null }));
 
     if (chemin === "/api/sante") return json({ graffwall: true, surInvitation: Boolean(env.CODE_ALPHA) });
 
@@ -139,9 +149,28 @@ export default {
     if (chemin === "/api/me" && requete.method === "GET") return versMur("GET", "/etat", joueur);
     if (murRoute?.[1] === "graffs" && requete.method === "GET") return versMur("GET", "/graffs", joueur);
     if (murRoute?.[1] === "graffs" && requete.method === "POST") return versMur("POST", "/graffs", joueur, requete.body);
-    if (murRoute?.[1] === "direct") return stub.fetch(new Request("https://mur/direct", requete));
-    const vote = /^\/api\/graffs\/([\w-]{1,64})\/vote$/.exec(chemin);
-    if (vote && requete.method === "POST") return versMur("POST", `/vote/${vote[1]}`, joueur, requete.body);
+    if (murRoute?.[1] === "direct") {
+      const entetes = new Headers(requete.headers);
+      entetes.set("x-joueur", joueur);
+      return stub.fetch(new Request("https://mur/direct", { method: "GET", headers: entetes }));
+    }
+    const actionGraff = /^\/api\/graffs\/([\w-]{1,64})\/(vote|report|contestation)$/.exec(chemin);
+    if (actionGraff && requete.method === "POST") {
+      const route = { vote: "vote", report: "signaler", contestation: "contester" }[actionGraff[2] as "vote" | "report" | "contestation"];
+      return versMur("POST", `/${route}/${actionGraff[1]}`, joueur, requete.body);
+    }
+    const signalJoueur = /^\/api\/joueurs\/([\w-]{1,64})\/report$/.exec(chemin);
+    if (signalJoueur && requete.method === "POST") return versMur("POST", `/signaler-joueur/${signalJoueur[1]}`, joueur, requete.body);
+    if (chemin === "/api/messages" && requete.method === "GET") return versMur("GET", "/messages", joueur);
+    if (chemin === "/api/messages/lus" && requete.method === "POST") return versMur("POST", "/messages/lus", joueur);
+
+    // Console : le rôle (admin, modérateur) est gardé par le mur ; on y entre comme admin avec le code CODE_ADMIN.
+    if (chemin === "/api/console" && requete.method === "POST") return versMur("POST", "/console", joueur, requete.body);
+    if (chemin === "/api/console/admin" && requete.method === "POST") {
+      const corps = await requete.json<{ code?: string }>().catch(() => ({}) as { code?: string });
+      if (!env.CODE_ADMIN || !egaux((corps.code ?? "").trim(), env.CODE_ADMIN.trim())) return json({ ok: false, motif: "Code admin incorrect." }, 403);
+      return versMur("POST", "/devenir-admin", joueur);
+    }
 
     return json({ ok: false, motif: "Route inconnue." }, 404);
   },

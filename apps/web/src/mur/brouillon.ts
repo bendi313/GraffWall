@@ -3,7 +3,7 @@
 // mur, découpée hors des cases protégées, avec le relief du mur par-dessus.
 
 import { RenduGraff, type PeintreTrace } from "@graff-wall/engine";
-import { calculerEmpreinte, coulureMax, emprise, type LimitesMur } from "@graff-wall/rules";
+import { calculerEmpreinte, coulureMax, emprise, type Empreinte, type LimitesMur } from "@graff-wall/rules";
 import { pansDansRectangle, type ConfigMur, type IdSurfaceMur, type Parametres, type PochoirPose, type Trace } from "@graff-wall/shared";
 import { plateformeNavigateur } from "../commun/plateforme.js";
 import { calculerPression, type EtatGeste } from "../commun/saisie.js";
@@ -14,6 +14,8 @@ export interface DonneesBrouillon {
   origine: { x: number; y: number };
   graine: number;
   traces: Trace[];
+  /** Couleur de fond gratuite. */
+  fond?: string;
 }
 
 interface Rect {
@@ -32,6 +34,11 @@ export class Brouillon {
   graine = nouvelleGraine();
   traces: Trace[] = [];
   annules: Trace[] = [];
+  /** Couleur de fond (gratuite) : remplit le rectangle autour du dessin. */
+  fond: string | undefined;
+  /** Change à chaque modification des tracés ou du fond (pour ne recalculer l'empreinte qu'au besoin). */
+  private version = 0;
+  private cacheEmpreinte: { version: number; e: Empreinte } | undefined;
   /** Cases protégées connues (le pinceau n'y prend pas). */
   private verrous = new Set<number>();
   private decoupe: Path2D | undefined;
@@ -72,7 +79,14 @@ export class Brouillon {
   }
 
   donnees(): DonneesBrouillon | undefined {
-    return this.origine ? { origine: this.origine, graine: this.graine, traces: this.traces } : undefined;
+    return this.origine ? { origine: this.origine, graine: this.graine, traces: this.traces, ...(this.fond ? { fond: this.fond } : {}) } : undefined;
+  }
+
+  /** Choisit (ou retire) la couleur de fond. */
+  definirFond(couleur: string | undefined): void {
+    this.fond = couleur;
+    this.redessiner();
+    void this.sauver();
   }
 
   nbPoints(): number {
@@ -204,12 +218,24 @@ export class Brouillon {
     this.redessiner();
   }
 
-  /** Cases que le brouillon peindrait, et sa surface pulvérisée. */
-  empreinte(limites: LimitesMur): { cellules: number[]; surfacePx2: number } | undefined {
+  /** Empreinte complète (avant de retirer les cases protégées), recalculée seulement si le brouillon a changé. */
+  private empreinteBrute(): Empreinte | undefined {
     const d = this.donnees();
     if (!d || !d.traces.length) return undefined;
-    const e = calculerEmpreinte(d, d.origine, limites, this.P);
-    return { cellules: e.cellules.filter((c) => !this.verrous.has(c)), surfacePx2: e.surfacePx2 };
+    if (this.cacheEmpreinte?.version !== this.version) {
+      this.cacheEmpreinte = { version: this.version, e: calculerEmpreinte(d, d.origine, this.limites, this.P) };
+    }
+    return this.cacheEmpreinte.e;
+  }
+
+  /** Cases que le brouillon peindrait (moins les cases protégées), et sa surface pulvérisée. */
+  empreinte(): { cellules: number[]; surfacePx2: number } | undefined {
+    const e = this.empreinteBrute();
+    return e && { cellules: e.cellules.filter((c) => !this.verrous.has(c)), surfacePx2: e.surfacePx2 };
+  }
+
+  private get limites(): LimitesMur {
+    return { largeur: this.mur.largeur / this.P.TAILLE_CELLULE, hauteur: this.mur.hauteur / this.P.TAILLE_CELLULE };
   }
 
   // ---------- Toiles ----------
@@ -307,9 +333,19 @@ export class Brouillon {
 
   /** Redessine tout le brouillon à partir de ses tracés. */
   redessiner(): void {
+    this.version++;
     this.rendu = new RenduGraff(this.graine, plateformeNavigateur);
     this.ctxPeinture.clearRect(0, 0, this.peinture.width, this.peinture.height);
+    const fond = this.fond ? this.empreinteBrute() : undefined;
     this.peindreAvec((ctx) => {
+      if (fond?.cellules.length && this.origine) {
+        // Le fond remplit le rectangle des cases du dessin (les cases protégées restent découpées).
+        const S = this.P.TAILLE_CELLULE, b = fond.cellules;
+        const c0 = b[0]!, c1 = b[b.length - 1]!;
+        const x0 = (c0 % 65_536) * S, y0 = Math.floor(c0 / 65_536) * S, x1 = (c1 % 65_536) * S + S, y1 = Math.floor(c1 / 65_536) * S + S;
+        ctx.fillStyle = this.fond!;
+        ctx.fillRect(x0 - this.origine.x, y0 - this.origine.y, x1 - x0, y1 - y0);
+      }
       for (const t of this.traces) this.rendu.commencer(t).peindre(ctx);
     });
     const g = this.enCours;
@@ -383,6 +419,7 @@ export class Brouillon {
     this.origine = d.origine;
     this.graine = d.graine;
     this.traces = d.traces;
+    this.fond = d.fond;
     this.allouer();
     this.redessiner();
   }
