@@ -126,7 +126,9 @@ export class Brouillon {
     if (this.nbPoints() >= this.P.POINTS_MAX_GRAFF) return;
     const { x, y } = this.limiter(Math.round(wx - this.origine.x), Math.round(wy - this.origine.y));
     const t = Math.round(performance.now() - g.debut);
-    if (t <= g.etat.dernier.t && x === g.etat.dernier.x && y === g.etat.dernier.y) return;
+    const d = g.etat.dernier;
+    // Points trop rapprochés (souris très rapides, mille positions par seconde) : inutiles au dessin, on les ignore.
+    if (Math.hypot(x - d.x, y - d.y) < 2 && t - d.t < 16) return;
     const p = calculerPression(e, g.etat, x, y, t);
     g.trace.points.push({ x, y, t, p });
     g.etat.dernier = { x, y, t };

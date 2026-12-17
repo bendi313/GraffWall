@@ -134,8 +134,24 @@ test("fresque : ses propres graffs ne bloquent pas, image modèle locale", async
   await page.setInputFiles("#modele-fichier", { name: "croquis.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><circle cx="100" cy="50" r="45" fill="none" stroke="black" stroke-width="6"/></svg>') });
   await expect(page.locator("img.modele")).toBeVisible();
   await page.screenshot({ path: "test-results/mur-modele.png" });
+  // Le modèle se place et tourne avec sa poignée (mode « Placer le modèle »).
+  await expect(page.locator("#mode-placer")).toHaveText("Placer le modèle");
+  const avant = await page.evaluate(async () => (await (window as any).graffwall.modele()).angle);
+  await page.mouse.move(400, 200);
+  await page.mouse.wheel(0, 100);
+  // En exploration, le modèle disparaît ; il revient en mode dessin, et après rechargement.
+  await page.click('[data-mode="explorer"]');
+  await expect(page.locator("img.modele")).toBeHidden();
   await page.reload();
   await page.waitForFunction(() => "graffwall" in window);
+  await expect(page.locator("img.modele")).toBeHidden();
+  await page.click('[data-mode="peindre"]');
   await expect(page.locator("img.modele")).toBeVisible();
+  expect(avant).toBe(0);
+  // Publier cache le modèle, qui n'est jamais envoyé.
+  await peindre(page, -200);
+  await page.click("#publier");
+  await expect(page.locator("#message")).toContainText("modèle n'a pas été publiée");
+  await expect(page.locator("img.modele")).toBeHidden();
   expect(erreurs).toEqual([]);
 });

@@ -93,12 +93,13 @@
       </section>
       <section>
         <h2>Image modèle</h2>
-        <p class="aide">Une image à toi (croquis fait sur une autre appli…), affichée en transparence pour t'aider à peindre. Elle reste sur cet appareil : elle n'est jamais envoyée ni publiée.</p>
+        <p class="aide">Un croquis à toi (fait sur une autre appli…), affiché en transparence pour t'aider à repeindre par-dessus à la bombe. Il n'apparaît qu'à toi, seulement en mode dessin : il n'est jamais envoyé ni publié, et il se cache après chaque publication.</p>
         <input type="file" id="modele-fichier" accept="image/*" />
         <div id="modele-reglages" hidden>
           <label>Transparence <input type="range" id="modele-opacite" min="0.1" max="0.9" step="0.05" value="0.4" /></label>
           <label>Taille <input type="range" id="modele-taille" min="128" max="2048" step="16" value="1024" /></label>
           <div class="groupe">
+            <button id="modele-placer">Déplacer, tourner</button>
             <button id="modele-ici">Mettre au centre</button>
             <button id="modele-voir">Cacher</button>
             <button id="modele-retirer" class="danger">Retirer</button>
@@ -117,6 +118,7 @@
         <button data-mode="explorer" class="actif">Explorer</button>
         <button data-mode="peindre">Peindre</button>
         <button data-mode="placer" id="mode-placer" hidden>Placer le pochoir</button>
+        <button id="bouton-outils">Outils</button>
       </div>
       <div class="groupe" id="navigation">
         <button id="zoom-moins" title="Dézoomer">−</button>
@@ -124,7 +126,6 @@
         <button id="mes-graffs" title="Aller à mes graffs, l'un après l'autre">Mes graffs</button>
       </div>
       <div class="groupe">
-        <button id="bouton-outils">Outils</button>
         <button id="publier" class="principal" disabled>Publier</button>
       </div>
     </nav>

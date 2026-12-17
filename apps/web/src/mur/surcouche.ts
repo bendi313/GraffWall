@@ -72,6 +72,8 @@ export class Surcouche {
       cadres?: { actuel: Rect; maximal: Rect };
       pochoir?: PochoirPose;
       placement: boolean;
+      /** Image modèle (centre, taille et angle en pixels du mur), avec sa poignée en mode placement. */
+      modele?: { x: number; y: number; largeur: number; hauteur: number; angle: number; poignee?: { x: number; y: number } };
     },
   ): void {
     const ctx = this.ctx;
@@ -140,6 +142,39 @@ export class Surcouche {
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(c.x, c.y, RAYON_POIGNEE * 0.5, -Math.PI * 0.1, Math.PI * 1.3);
+        ctx.stroke();
+      }
+    }
+
+    // Image modèle : cadre pointillé et mention, pour qu'on ne la confonde pas avec de la peinture.
+    const m = options.modele;
+    if (m) {
+      const s = cam.versEcran(m.x, m.y);
+      const l = m.largeur * cam.zoom, h = m.hauteur * cam.zoom;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate((m.angle * Math.PI) / 180);
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = "rgba(120,200,255,0.9)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-l / 2, -h / 2, l, h);
+      ctx.setLineDash([]);
+      ctx.font = "600 12px system-ui, sans-serif";
+      const texte = "Modèle : visible par toi seul, jamais publié";
+      const tl = ctx.measureText(texte).width + 12;
+      ctx.fillStyle = "rgba(20,40,60,0.85)";
+      ctx.fillRect(-l / 2, -h / 2 - 22, tl, 20);
+      ctx.fillStyle = "#bfe6ff";
+      ctx.fillText(texte, -l / 2 + 6, -h / 2 - 8);
+      ctx.restore();
+      if (m.poignee) {
+        const c = cam.versEcran(m.poignee.x, m.poignee.y);
+        ctx.fillStyle = "#4fb8ff";
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, RAYON_POIGNEE, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       }
     }

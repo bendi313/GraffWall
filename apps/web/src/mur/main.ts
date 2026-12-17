@@ -110,7 +110,8 @@ function dessinerSurcouche(): void {
     tailleCellule: P.TAILLE_CELLULE,
     cadres: brouillon.cadres(),
     pochoir: outil.pochoir,
-    placement: mode === "placer",
+    placement: mode === "placer" && cible === "pochoir",
+    modele: cadreModele(),
   });
 }
 
@@ -242,40 +243,67 @@ let manip:
 const borneTaille = (t: number) => Math.max(40, Math.min(P.TAILLE_MAX_GRAFF, Math.round(t)));
 const borneAngle = (a: number) => Math.round((((a % 360) + 540) % 360) - 180);
 
+/** Ce que l'on place en mode « Placer » : le pochoir, ou l'image modèle. */
+let cible: "pochoir" | "modele" = "pochoir";
+interface Cible {
+  obj: { x: number; y: number; taille: number; angle: number };
+  /** Distance du centre à la poignée, en fraction de la taille. */
+  facteur: number;
+  /** Angle du centre vers la poignée quand l'objet n'est pas tourné (degrés, vers le haut à droite). */
+  decalage: number;
+  borne: (t: number) => number;
+}
+function cibleActive(): Cible | undefined {
+  if (cible === "modele" && modele && imageModele.naturalWidth) {
+    const r = imageModele.naturalHeight / imageModele.naturalWidth;
+    return { obj: modele, facteur: Math.hypot(1, r) / 2, decalage: (Math.atan(r) * 180) / Math.PI, borne: (t) => Math.max(64, Math.min(4096, Math.round(t))) };
+  }
+  if (cible === "pochoir" && outil.pochoir) return { obj: outil.pochoir, facteur: DIAGONALE_COIN, decalage: 45, borne: borneTaille };
+  return undefined;
+}
+function coinCible(c: Cible): { x: number; y: number } {
+  const a = ((c.obj.angle - c.decalage) * Math.PI) / 180, d = c.obj.taille * c.facteur;
+  return { x: c.obj.x + Math.cos(a) * d, y: c.obj.y + Math.sin(a) * d };
+}
+
 function commencerManip(): void {
-  const p = outil.pochoir;
-  if (!p) return;
+  const cb = cibleActive();
+  if (!cb) return;
+  const p = cb.obj;
   const pts = [...doigts.values()].map((d) => cam.versMonde(d.x, d.y));
   if (pts.length >= 2) {
     const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
     manip = { type: "pince", dist0: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), angle0: Math.atan2(b.y - a.y, b.x - a.x), taille0: p.taille, angleP0: p.angle, cx0: (a.x + b.x) / 2, cy0: (a.y + b.y) / 2, px0: p.x, py0: p.y };
   } else if (pts.length === 1) {
     const w = pts[0]!;
-    const c = cam.versEcran(coinPochoir(p).x, coinPochoir(p).y);
+    const coin = coinCible(cb);
+    const c = cam.versEcran(coin.x, coin.y);
     const d = [...doigts.values()][0]!;
     manip = Math.hypot(d.x - c.x, d.y - c.y) <= RAYON_POIGNEE * 1.8 ? { type: "poignee" } : { type: "deplacer", dx: p.x - w.x, dy: p.y - w.y };
   } else manip = undefined;
 }
 
 function appliquerManip(): void {
-  const p = outil.pochoir;
-  if (!p || !manip) return;
+  const cb = cibleActive();
+  if (!cb || !manip) return;
+  const p = cb.obj;
   const pts = [...doigts.values()].map((d) => cam.versMonde(d.x, d.y));
   if (manip.type === "deplacer" && pts[0]) {
     p.x = Math.round(pts[0].x + manip.dx);
     p.y = Math.round(pts[0].y + manip.dy);
   } else if (manip.type === "poignee" && pts[0]) {
     const vx = pts[0].x - p.x, vy = pts[0].y - p.y;
-    p.taille = borneTaille(Math.hypot(vx, vy) / DIAGONALE_COIN);
-    p.angle = borneAngle((Math.atan2(vy, vx) * 180) / Math.PI + 45);
+    p.taille = cb.borne(Math.hypot(vx, vy) / cb.facteur);
+    p.angle = borneAngle((Math.atan2(vy, vx) * 180) / Math.PI + cb.decalage);
   } else if (manip.type === "pince" && pts.length >= 2) {
     const [a, b] = pts as [{ x: number; y: number }, { x: number; y: number }];
     const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
-    p.taille = borneTaille((manip.taille0 * dist) / manip.dist0);
+    p.taille = cb.borne((manip.taille0 * dist) / manip.dist0);
     p.angle = borneAngle(manip.angleP0 + ((Math.atan2(b.y - a.y, b.x - a.x) - manip.angle0) * 180) / Math.PI);
     p.x = Math.round(manip.px0 + (a.x + b.x) / 2 - manip.cx0);
     p.y = Math.round(manip.py0 + (a.y + b.y) / 2 - manip.cy0);
   }
+  if (cible === "modele") placerModele();
   dessinerSurcouche();
 }
 
@@ -290,7 +318,7 @@ conteneur.addEventListener("pointerdown", (e) => {
       else brouillon.finir();
     }
     appui = undefined;
-    if (mode === "placer" && outil.pochoir) {
+    if (mode === "placer" && cibleActive()) {
       geste = "pochoir";
       commencerManip();
     } else geste = "camera";
@@ -355,11 +383,13 @@ function relacher(e: PointerEvent): void {
       brouillon.ajouter(w.x, w.y, e);
     }
     brouillon.finir();
+    if (brouillon.nbPoints() >= P.POINTS_MAX_GRAFF) message("Ce graff a atteint le maximum de détails : publie-le, ou annule un geste pour continuer.", 6000);
   }
   if (geste === "camera" && mode === "explorer" && appui && !appui.bouge && performance.now() - appui.t < 500 && doigts.size === 0) {
     choisirGraff(ecran(e));
   }
   if (doigts.size === 0) {
+    if (geste === "pochoir" && cible === "modele") majModele();
     geste = "aucun";
     manip = undefined;
     appui = undefined;
@@ -374,10 +404,12 @@ conteneur.addEventListener(
   (e) => {
     e.preventDefault();
     const s = ecran(e);
-    if (mode === "placer" && outil.pochoir) {
-      const p = outil.pochoir;
+    const cb = mode === "placer" ? cibleActive() : undefined;
+    if (cb) {
+      const p = cb.obj;
       if (e.shiftKey) p.angle = borneAngle(p.angle + Math.sign(e.deltaY) * 5);
-      else p.taille = borneTaille(p.taille * (e.deltaY > 0 ? 0.93 : 1.07));
+      else p.taille = cb.borne(p.taille * (e.deltaY > 0 ? 0.93 : 1.07));
+      if (cible === "modele") majModele();
       dessinerSurcouche();
       return;
     }
@@ -433,6 +465,8 @@ function choisirMode(m: Mode): void {
     }
   } else $("outils").hidden = true;
   conteneur.style.cursor = m === "peindre" ? "crosshair" : m === "placer" ? "move" : "grab";
+  majBoutonPlacer();
+  placerModele();
   majCarte();
   dessinerSurcouche();
 }
@@ -518,11 +552,12 @@ function boutonPochoir(id: string | undefined, nom: string): void {
   b.addEventListener("click", () => {
     listePochoirs.querySelectorAll("button").forEach((x) => x.classList.toggle("actif", x === b));
     $("choix-lettre").hidden = id !== "alphabet";
-    $("mode-placer").hidden = !id;
     if (!id) {
       outil.pochoir = undefined;
-      if (mode === "placer") choisirMode("peindre");
+      majBoutonPlacer();
+      if (mode === "placer" && cible === "pochoir") choisirMode("peindre");
     } else {
+      cible = "pochoir";
       const c = cam.versMonde(cam.largeurEcran / 2, cam.hauteurEcran / 2);
       outil.pochoir = {
         id,
@@ -532,6 +567,7 @@ function boutonPochoir(id: string | undefined, nom: string): void {
         taille: outil.pochoir?.taille ?? 320,
         angle: outil.pochoir?.angle ?? 0,
       };
+      majBoutonPlacer();
       choisirMode("placer");
     }
     dessinerSurcouche();
@@ -571,7 +607,13 @@ $("publier").addEventListener("click", async () => {
     selection = r.graff;
     scene.selectionner(selection, cam);
     majCarte();
-    message(`Publié ! Ton graff est protégé ${duree(P.IMMUNITE_DEPART)}. Chaque like prolonge sa protection.`);
+    let texte = `Publié ! Ton graff est protégé ${duree(P.IMMUNITE_DEPART)}. Chaque like prolonge sa protection.`;
+    if (modele?.visible) {
+      modele.visible = false;
+      majModele();
+      texte += " Ton image modèle n'a pas été publiée : elle est cachée (Outils pour la remontrer).";
+    }
+    message(texte, 6000);
   } else message(r.motif, 7000);
 });
 
@@ -615,7 +657,8 @@ $("vider-mur").addEventListener("click", async () => {
 
 // ---------- Image modèle (calque d'aide, jamais publié) ----------
 
-type Modele = { image: Blob; x: number; y: number; taille: number; opacite: number; visible: boolean };
+// Le modèle n'est montré qu'en mode dessin, n'est jamais envoyé au serveur, et se cache après chaque publication.
+type Modele = { image: Blob; x: number; y: number; taille: number; angle: number; opacite: number; visible: boolean };
 let modele: Modele | undefined;
 const imageModele = document.createElement("img");
 imageModele.className = "modele";
@@ -624,15 +667,36 @@ imageModele.style.display = "none";
 conteneur.insertBefore(imageModele, brouillon.affichage);
 
 function placerModele(): void {
-  if (!modele || !modele.visible || !imageModele.naturalWidth) {
+  if (!modele || !modele.visible || !imageModele.naturalWidth || mode === "explorer") {
     imageModele.style.display = "none";
     return;
   }
-  const s = cam.versEcran(modele.x - modele.taille / 2, modele.y - (modele.taille * imageModele.naturalHeight) / imageModele.naturalWidth / 2);
+  const s = cam.versEcran(modele.x, modele.y);
+  const h = (modele.taille * imageModele.naturalHeight) / imageModele.naturalWidth;
   imageModele.style.display = "block";
   imageModele.style.width = `${modele.taille}px`;
   imageModele.style.opacity = String(modele.opacite);
-  imageModele.style.transform = `translate(${s.x}px, ${s.y}px) scale(${cam.zoom})`;
+  imageModele.style.transform = `translate(${s.x}px, ${s.y}px) scale(${cam.zoom}) rotate(${modele.angle}deg) translate(${-modele.taille / 2}px, ${-h / 2}px)`;
+}
+
+/** Cadre du modèle pour la surcouche (pointillés et mention « visible par toi seul »). */
+function cadreModele() {
+  if (!modele || !modele.visible || !imageModele.naturalWidth || mode === "explorer") return undefined;
+  const cb = cible === "modele" && mode === "placer" ? cibleActive() : undefined;
+  return {
+    x: modele.x,
+    y: modele.y,
+    largeur: modele.taille,
+    hauteur: (modele.taille * imageModele.naturalHeight) / imageModele.naturalWidth,
+    angle: modele.angle,
+    poignee: cb ? coinCible(cb) : undefined,
+  };
+}
+
+function majBoutonPlacer(): void {
+  const b = $("mode-placer");
+  b.hidden = !outil.pochoir && !modele;
+  b.textContent = cible === "modele" ? "Placer le modèle" : "Placer le pochoir";
 }
 
 function majModele(sauver = true): void {
@@ -650,16 +714,23 @@ function chargerImageModele(): void {
   if (!modele) return;
   URL.revokeObjectURL(imageModele.src);
   imageModele.src = URL.createObjectURL(modele.image);
-  imageModele.onload = () => placerModele();
+  imageModele.onload = () => {
+    placerModele();
+    dessinerSurcouche();
+  };
 }
 
 $<HTMLInputElement>("modele-fichier").addEventListener("change", (e) => {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (!f) return;
   const c = cam.versMonde(cam.largeurEcran / 2, cam.hauteurEcran / 2);
-  modele = { image: f, x: Math.round(c.x), y: Math.round(c.y), taille: P.TAILLE_MAX_GRAFF, opacite: 0.4, visible: true };
+  // Le modèle arrive à 60 % de la largeur visible, pour qu'on voie tout de suite son cadre et sa poignée.
+  const taille = Math.round(Math.min(P.TAILLE_MAX_GRAFF, (0.6 * Math.min(cam.largeurEcran, cam.hauteurEcran)) / cam.zoom));
+  modele = { image: f, x: Math.round(c.x), y: Math.round(c.y), taille, angle: 0, opacite: 0.4, visible: true };
   chargerImageModele();
   majModele();
+  cible = "modele";
+  choisirMode("placer");
 });
 $<HTMLInputElement>("modele-opacite").addEventListener("input", (e) => {
   if (modele) (modele.opacite = Number((e.target as HTMLInputElement).value)), majModele();
@@ -675,6 +746,13 @@ $("modele-ici").addEventListener("click", () => {
   modele.visible = true;
   majModele();
 });
+$("modele-placer").addEventListener("click", () => {
+  if (!modele) return;
+  modele.visible = true;
+  cible = "modele";
+  majModele();
+  choisirMode("placer");
+});
 $("modele-voir").addEventListener("click", () => {
   if (modele) (modele.visible = !modele.visible), majModele();
 });
@@ -682,9 +760,18 @@ $("modele-retirer").addEventListener("click", () => {
   modele = undefined;
   $<HTMLInputElement>("modele-fichier").value = "";
   majModele();
+  if (cible === "modele") {
+    cible = "pochoir";
+    if (mode === "placer") choisirMode("peindre");
+  }
+  majBoutonPlacer();
+  dessinerSurcouche();
 });
 modele = await stockage.lire<Modele>("divers", "modele");
-if (modele) chargerImageModele();
+if (modele) {
+  modele.angle ??= 0;
+  chargerImageModele();
+}
 majModele(false);
 
 // ---------- Navigation ----------
@@ -738,4 +825,5 @@ requestAnimationFrame(boucle);
   choisirMode,
   rafraichir,
   majMur,
+  modele: () => modele,
 };

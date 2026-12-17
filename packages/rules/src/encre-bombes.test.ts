@@ -15,8 +15,10 @@ describe("encre", () => {
     expect(encreActuelle(vide, T0 + 600 * MIN, P)).toBe(100);
   });
 
-  it("1 unité = 1 000 px² pulvérisés", () => {
-    expect(coutEncre(25_000, P)).toBe(25);
+  it("1 unité = PX2_PAR_UNITE_ENCRE px² pulvérisés ; un réservoir plein couvre le cadre maximal", () => {
+    expect(coutEncre(36_000, P)).toBe(36_000 / P.PX2_PAR_UNITE_ENCRE);
+    expect(P.ENCRE_MAX * P.PX2_PAR_UNITE_ENCRE).toBeGreaterThanOrEqual(P.TAILLE_MAX_GRAFF ** 2);
+
   });
 
   it("bloque une publication trop coûteuse et débite sinon", () => {

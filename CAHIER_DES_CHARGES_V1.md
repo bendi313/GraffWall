@@ -97,7 +97,7 @@ Tout graff naît avec 6 h d'immunité de départ, chaque like la prolonge, et un
 | DELAI\_AVANT\_USURE | 24 h | Temps sans like avant le début de l'usure. |
 | DUREE\_USURE | 72 h | Durée de l'estompage, de 100 % à 0 % d'opacité. |
 | SEUIL\_APLATISSEMENT | 80 % | Part des cellules recouvertes déclenchant l'aplatissement. |
-| ENCRE\_MAX | 100 unités | Réservoir d'un joueur (1 unité = 1 000 px² pulvérisés). |
+| ENCRE\_MAX | 100 unités | Réservoir d'un joueur (1 unité = 12 000 px² pulvérisés : un réservoir plein remplit environ le cadre maximal d'un graff). |
 | RECHARGE\_ENCRE | 60 min | Temps pour passer de 0 à ENCRE\_MAX, linéaire. |
 | TAILLE\_MAX\_GRAFF | 1 024 × 1 024 px | Boîte englobante maximale d'un graff. |
 | SEUIL\_SIGNALEMENT | 5 points | Score de signalement qui masque un graff. |
@@ -851,3 +851,7 @@ Le MVP est terminé quand chaque point ci-dessous est vérifié, sur ordinateur 
 | 2026-12-16 | Tracés envoyés et stockés en binaire compact (9 octets par point, en base64), conformément au modèle de données. |
 | 2026-12-16 | Temps de calcul d'un Durable Object en plan gratuit : la page officielle des limites est contradictoire (30 s, ou « comme les Workers », soit 10 ms). À mesurer pendant l'alpha dans le tableau de bord Cloudflare avec un gros graff ; optimiser le calcul de l'empreinte si besoin. |
 | 2026-12-16 | En ligne, l'état du joueur (encre, bombes) est relu chaque minute et après chaque action, pas toutes les 3 secondes, pour rester loin du quota de 100 000 requêtes par jour. |
+| 2026-12-17 | Encre multipliée par 12 (PX2\_PAR\_UNITE\_ENCRE : 1 000 → 12 000 px² par unité) : un réservoir plein permet de remplir tout le cadre maximal d'un graff (1 024 × 1 024 px), pour que les joueurs aient l'impression de peindre beaucoup. Demande de l'utilisateur après essai. |
+| 2026-12-17 | Le brouillon n'enregistre pas les points trop rapprochés (moins de 2 px et moins de 16 ms après le précédent) : le dessin est le même, le graff pèse moins lourd et sa vérification par le serveur est plus rapide. Un message prévient quand un graff atteint POINTS\_MAX\_GRAFF. |
+| 2026-12-17 | Image modèle : visible seulement en mode dessin, encadrée en pointillés avec la mention « visible par toi seul, jamais publié », déplaçable et orientable avec une poignée comme les pochoirs, et cachée automatiquement après chaque publication. |
+| 2026-12-17 | Boutons Explorer, Peindre, Placer et Outils regroupés en bas à gauche, le panneau des outils s'ouvre juste au-dessus. Publier reste à droite. |
