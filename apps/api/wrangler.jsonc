@@ -3,11 +3,12 @@
 // Secrets à définir une fois (Mettre en ligne.bat s'en charge) :
 //   SECRET_JETON : clé qui signe les jetons des joueurs
 //   CODE_ALPHA   : code d'invitation de l'alpha (vide = mur ouvert à tous)
+//   CLE_ROBOT    : clé du robot de rendu (GitHub Actions) qui dépose les aperçus
 {
   "name": "graffwall",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
-  "assets": { "directory": "../web/dist" },
+  "assets": { "directory": "../web/dist", "binding": "ASSETS" },
   "durable_objects": { "bindings": [{ "name": "MUR", "class_name": "Mur" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Mur"] }],
   "observability": { "enabled": true }

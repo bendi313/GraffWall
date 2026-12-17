@@ -129,6 +129,12 @@ export class ServeurDistant implements ServeurMur {
     return verrousPour([...this.cache.values()], this.joueurId, this.maintenant(), this.P);
   }
 
+  /** Aperçus des zones disponibles (vue de loin), calculés par le robot de rendu. */
+  async apercus(): Promise<{ zone: string; majLe: number; graffs: string[] }[]> {
+    const r = await appeler<{ zones: { zone: string; majLe: number; graffs: string[] }[] }>("/api/apercus");
+    return r.statut === 200 ? r.donnees.zones : [];
+  }
+
   async etat(): Promise<EtatJoueur> {
     return (await appeler<EtatJoueur>("/api/me")).donnees;
   }

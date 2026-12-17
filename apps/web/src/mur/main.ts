@@ -2,12 +2,13 @@
 // parle au serveur Cloudflare ; sans lui (développement, essais), elle passe
 // en mode local avec joueurs d'essai et horloge avançable.
 
-import { LETTRES_ALPHABET, PALETTE, POCHOIRS, trouverPochoir } from "@graff-wall/engine";
+import { boiteDesCellules, LETTRES_ALPHABET, PALETTE, POCHOIRS, trouverPochoir, type GraffAPoser, type IdSurface, type Region, type Surface } from "@graff-wall/engine";
 import { coutEncre, estImmunise, immuniteRestante, opacite, remplissageHalo } from "@graff-wall/rules";
 import type { ConfigMur, GraffPublie, IdSurfaceMur, PochoirPose } from "@graff-wall/shared";
 import murJson from "../../../../config/wall.json";
 import { Brouillon } from "./brouillon.js";
 import { Camera } from "./camera.js";
+import { imageDuGraff, partager, telecharger, type Format } from "./partage.js";
 import { Scene } from "./scene.js";
 import type { ServeurMur } from "./serveur.js";
 import { ouvrirSession, ServeurDistant, serveurEnLigne } from "./serveur-distant.js";
@@ -84,7 +85,9 @@ new ResizeObserver(redimensionner).observe(conteneur);
 
 // Position de départ : celle de l'adresse (#@x,y,zoom), sinon tout le mur.
 cam.redimensionner(conteneur.clientWidth, conteneur.clientHeight);
-const ancre = /^#@(-?[\d.]+),(-?[\d.]+),([\d.]+)$/.exec(location.hash);
+// Adresses partageables : /@x,y,zoom (position) et /g/{id} (un graff, traité au démarrage plus bas).
+const ancre = /^#@(-?[\d.]+),(-?[\d.]+),([\d.]+)$/.exec(location.hash) ?? /^\/@(-?[\d.]+),(-?[\d.]+),([\d.]+)$/.exec(location.pathname);
+const lienGraff = /^\/g\/([\w-]{1,64})$/.exec(location.pathname)?.[1];
 if (ancre) cam.centrerSur(Number(ancre[1]), Number(ancre[2]), Number(ancre[3]));
 else cam.centrerSur(mur.largeur / 2, mur.hauteur / 2, cam.zoomMin);
 
@@ -99,7 +102,7 @@ function rafraichir(): void {
   clearTimeout(majAdresse);
   majAdresse = window.setTimeout(() => {
     const c = cam.versMonde(cam.largeurEcran / 2, cam.hauteurEcran / 2);
-    history.replaceState(null, "", `#@${Math.round(c.x)},${Math.round(c.y)},${cam.zoom.toFixed(3)}`);
+    history.replaceState(null, "", `/#@${Math.round(c.x)},${Math.round(c.y)},${cam.zoom.toFixed(3)}`);
   }, 400);
 }
 
@@ -211,7 +214,8 @@ function majCarte(): void {
     `<strong>Graff de ${auteur}</strong>, publié il y a ${duree(maintenant - g.publieLe)}<br>` +
     (reste > 0 ? `Protégé encore ${duree(reste)}` : "Plus protégé : on peut peindre dessus") +
     `<div class="halo"><div style="width:${100 * remplissageHalo(g.immunityEnd, maintenant, P)}%"></div></div>` +
-    `Opacité ${Math.round(100 * opacite(g, maintenant, P))} % · ${likes} like(s), ${dislikes} dislike(s)`;
+    `Opacité ${Math.round(100 * opacite(g, maintenant, P))} % · ${likes} like(s), ${dislikes} dislike(s)` +
+    (arriveeParLien === g.id && g.auteurId !== serveur.joueurId ? `<p class="soutien">Soutiens ce graff : chaque like prolonge sa protection.</p>` : "");
   const aVote = mesVotes.has(g.id), sien = g.auteurId === serveur.joueurId;
   for (const id of ["like", "dislike"]) {
     const b = $<HTMLButtonElement>(id);
@@ -783,27 +787,58 @@ function zoomerCentre(f: number): void {
 $("zoom-plus").addEventListener("click", () => zoomerCentre(1.6));
 $("zoom-moins").addEventListener("click", () => zoomerCentre(1 / 1.6));
 let indexMesGraffs = 0;
+function allerAuGraff(g: GraffPublie): void {
+  const b = boiteDesCellules(g.cellules, P.TAILLE_CELLULE);
+  const zoom = Math.min(2, 0.7 * Math.min(cam.largeurEcran / b.largeur, cam.hauteurEcran / b.hauteur));
+  cam.centrerSur(b.x + b.largeur / 2, b.y + b.hauteur / 2, zoom);
+  if (mode !== "explorer") choisirMode("explorer");
+  selection = g;
+  scene.selectionner(g, cam);
+  majCarte();
+  rafraichir();
+}
 $("mes-graffs").addEventListener("click", () => {
   const miens = graffs.filter((g) => g.auteurId === serveur.joueurId).sort((a, b) => b.publieLe - a.publieLe);
   if (!miens.length) {
     message("Tu n'as pas encore de graff sur le mur.");
     return;
   }
-  const g = miens[indexMesGraffs++ % miens.length]!;
-  const S = P.TAILLE_CELLULE;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const c of g.cellules) {
-    const cx = c % 65_536, cy = Math.floor(c / 65_536);
-    x0 = Math.min(x0, cx * S); y0 = Math.min(y0, cy * S);
-    x1 = Math.max(x1, (cx + 1) * S); y1 = Math.max(y1, (cy + 1) * S);
+  allerAuGraff(miens[indexMesGraffs++ % miens.length]!);
+});
+
+// ---------- Images et partage ----------
+
+let arriveeParLien: string | undefined;
+const surface = (id: IdSurface) => scene.surfaces.get(id) as unknown as Surface;
+
+function imageDe(g: GraffAPoser, boite: Region, format: Format, legende: string): Promise<Blob> {
+  return imageDuGraff(g, boite, { mur, surface, tailleCellule: P.TAILLE_CELLULE, format, legende });
+}
+
+async function partagerGraff(g: GraffPublie): Promise<void> {
+  const lien = `${location.origin}/g/${g.id}`;
+  const image = await imageDe(g, boiteDesCellules(g.cellules, P.TAILLE_CELLULE), "carre", `Graff de ${g.auteurNom}`);
+  const fait = await partager({ titre: "GraffWall", texte: `Graff de ${g.auteurNom} sur GraffWall : un like prolonge sa vie sur le mur !`, lien, image, nomImage: `graffwall-${g.id.slice(0, 8)}.png` });
+  if (fait === "copie") message("Lien du graff copié : colle-le où tu veux.");
+}
+
+async function telechargerGraff(g: GraffPublie, format: Format): Promise<void> {
+  telecharger(await imageDe(g, boiteDesCellules(g.cellules, P.TAILLE_CELLULE), format, `Graff de ${g.auteurNom}`), `graffwall-${g.id.slice(0, 8)}-${format}.png`);
+}
+
+$("partager").addEventListener("click", () => selection && void partagerGraff(selection));
+$("image-carre").addEventListener("click", () => selection && void telechargerGraff(selection, "carre"));
+$("image-story").addEventListener("click", () => selection && void telechargerGraff(selection, "story"));
+$("exporter-brouillon").addEventListener("click", async () => {
+  const d = brouillon.donnees();
+  const c = brouillon.cadres();
+  if (!d || !c) {
+    message("Le brouillon est vide.");
+    return;
   }
-  const zoom = Math.min(2, 0.7 * Math.min(cam.largeurEcran / (x1 - x0), cam.hauteurEcran / (y1 - y0)));
-  cam.centrerSur((x0 + x1) / 2, (y0 + y1) / 2, zoom);
-  if (mode !== "explorer") choisirMode("explorer");
-  selection = g;
-  scene.selectionner(g, cam);
-  majCarte();
-  rafraichir();
+  const r = c.actuel;
+  const m = 48; // le spray déborde du tracé
+  telecharger(await imageDe(d, { x: r.x - m, y: r.y - m, largeur: r.l + 2 * m, hauteur: r.h + 2 * m }, "carre", "Brouillon en cours"), "graffwall-brouillon.png");
 });
 
 // ---------- C'est parti ----------
@@ -814,6 +849,20 @@ brouillon.positionner(cam);
 majMur();
 majBrouillon();
 rafraichir();
+// Vue de loin : aperçus des zones calculés par le robot de rendu (en ligne seulement), relus toutes les 10 min.
+if (serveur instanceof ServeurDistant) {
+  const distant = serveur;
+  const chargerApercus = async () => scene.definirApercus(await distant.apercus(), (z, v) => `/api/apercus/zones/${z}?v=${v}`, cam);
+  void chargerApercus();
+  setInterval(() => void chargerApercus(), 10 * 60_000);
+}
+if (lienGraff) {
+  const g = graffs.find((x) => x.id === lienGraff);
+  if (g) {
+    arriveeParLien = g.id;
+    allerAuGraff(g);
+  } else message("Ce graff n'est plus sur le mur : il s'est effacé. Il reste plein d'autres graffs à découvrir !", 7000);
+}
 requestAnimationFrame(boucle);
 
 // Accès pour les tests automatiques.

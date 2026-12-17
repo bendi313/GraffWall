@@ -33,6 +33,8 @@ class DepotSql implements Depot {
     sql.exec(`CREATE INDEX IF NOT EXISTS graffs_statut ON graffs (wall_id, statut)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS traces (id TEXT PRIMARY KEY, donnees TEXT NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS joueurs (id TEXT PRIMARY KEY, donnees TEXT NOT NULL)`);
+    // Images calculées par GitHub Actions : aperçus des zones (dézoom) et image de chaque graff (partage).
+    sql.exec(`CREATE TABLE IF NOT EXISTS apercus (cle TEXT PRIMARY KEY, type TEXT NOT NULL, mime TEXT NOT NULL, signature TEXT NOT NULL, maj_le INTEGER NOT NULL, donnees BLOB NOT NULL)`);
   }
   async chargerGraffs() {
     return this.sql.exec<{ donnees: string }>(`SELECT donnees FROM graffs WHERE statut = 'actif' ORDER BY publie_le`).toArray().map((r) => JSON.parse(r.donnees) as EnregistrementGraff);
@@ -55,11 +57,16 @@ class DepotSql implements Depot {
   }
 }
 
+const TAILLE_MAX_APERCU = 1_500_000;
+const MIMES = ["image/jpeg", "image/png", "image/webp"];
+
 export class Mur extends DurableObject {
   private readonly coeur: CoeurMur;
+  private readonly sql: SqlStorage;
 
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
+    this.sql = ctx.storage.sql;
     this.coeur = new CoeurMur(mur, assemblerParametres(), new DepotSql(ctx.storage.sql), Date.now, (m) => this.diffuser(m));
     void ctx.blockConcurrencyWhile(() => this.coeur.charger());
   }
@@ -93,6 +100,39 @@ export class Mur extends DurableObject {
       if (!propre || typeof id !== "string") return json({ ok: false, motif: "Pseudo invalide." }, 400);
       const j = await this.coeur.creerJoueur(propre, id);
       return json({ ok: true, id: j.id, nom: j.nom });
+    }
+
+    // ---------- Routes publiques (aperçus pour les réseaux sociaux) ----------
+    const fiche = /^GET \/fiche\/([\w-]{1,64})$/.exec(route);
+    if (fiche) {
+      const f = this.coeur.fichesActives().find((g) => g.id === fiche[1]);
+      return f ? json({ auteurNom: f.auteurNom, immunityEnd: f.immunityEnd, likes: f.likes, maintenant: Date.now() }) : json({ ok: false }, 404);
+    }
+    const image = /^GET \/apercu\/((?:zone|graff):[\w-]{1,64})$/.exec(route);
+    if (image) {
+      const r = this.sql.exec<{ mime: string; donnees: ArrayBuffer }>(`SELECT mime, donnees FROM apercus WHERE cle = ?`, image[1]!).toArray()[0];
+      return r ? new Response(r.donnees, { headers: { "content-type": r.mime, "cache-control": "public, max-age=600" } }) : new Response(null, { status: 404 });
+    }
+    if (route === "GET /apercus") {
+      const zones = this.sql.exec<{ cle: string; maj_le: number; signature: string }>(`SELECT cle, maj_le, signature FROM apercus WHERE type = 'zone'`).toArray();
+      return json({ zones: zones.map((z) => ({ zone: z.cle.slice(5), majLe: z.maj_le, graffs: z.signature ? z.signature.split(",").map((x) => x.split("@")[0]) : [] })) });
+    }
+
+    // ---------- Robot de rendu (GitHub Actions), authentifié par le Worker ----------
+    if (route === "GET /robot/graffs") {
+      const signatures = Object.fromEntries(this.sql.exec<{ cle: string; signature: string }>(`SELECT cle, signature FROM apercus`).toArray().map((r) => [r.cle, r.signature]));
+      return json({ maintenant: Date.now(), parametres: this.coeur.P, graffs: (await this.coeur.graffsActifs()).map(pourEnvoi), signatures });
+    }
+    const depot = /^PUT \/robot\/apercu\/((zone|graff):[\w-]{1,64})$/.exec(route);
+    if (depot) {
+      const mime = requete.headers.get("content-type") ?? "";
+      const donnees = await requete.arrayBuffer();
+      if (!MIMES.includes(mime) || donnees.byteLength === 0 || donnees.byteLength > TAILLE_MAX_APERCU) return json({ ok: false, motif: "Image refusée." }, 400);
+      this.sql.exec(
+        `INSERT OR REPLACE INTO apercus (cle, type, mime, signature, maj_le, donnees) VALUES (?, ?, ?, ?, ?, ?)`,
+        depot[1]!, depot[2]!, mime, (requete.headers.get("x-signature") ?? "").slice(0, 200_000), Date.now(), donnees,
+      );
+      return json({ ok: true });
     }
 
     if (!this.coeur.joueur(joueur)) return json({ ok: false, motif: "Session inconnue : reconnecte-toi." }, 401);

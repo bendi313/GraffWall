@@ -2,6 +2,7 @@
 // Deux joueurs, chacun dans son navigateur : ce que l'un publie apparaît chez
 // l'autre en direct, et le serveur refuse la triche.
 
+import { writeFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 async function entrer(browser: Browser, nom: string): Promise<Page> {
@@ -92,5 +93,70 @@ test("deux joueurs en ligne : publication en direct, like, triche refusée", asy
   expect(await nbGraffs(alice)).toBe(1);
   await alice.screenshot({ path: "test-results/en-ligne-alice.png" });
 
+  for (const p of [alice, bob]) expect((p as unknown as { erreurs: string[] }).erreurs).toEqual([]);
+});
+
+test("vie du mur : robot de rendu, lien /g/{id}, aperçu réseaux sociaux, image", async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const alice = await entrer(browser, "Alice");
+  await alice.goto("/@5000,5000,1.000");
+  await alice.waitForFunction(() => (window as any).graffwall?.serveur?.connecte);
+  await alice.click('[data-mode="peindre"]');
+  await peindre(alice);
+  await alice.click("#publier");
+  await expect(alice.locator("#message")).toContainText("Publié");
+  const id: string = await alice.evaluate(() => (window as any).graffwall.serveur.graffs().at(-1).id);
+
+  // Avant le robot : l'image du graff renvoie vers l'image par défaut.
+  const avant = await alice.request.get(`/api/apercus/graffs/${id}`, { maxRedirects: 0 });
+  expect(avant.status()).toBe(302);
+
+  // Le robot de rendu (comme GitHub Actions) calcule les aperçus et les dépose.
+  const { execFileSync } = await import("node:child_process");
+  const sortie = execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/render/rendre.ts"], {
+    env: { ...process.env, GRAFFWALL_URL: baseURL!, GRAFFWALL_CLE_ROBOT: "cle-robot-test" },
+    encoding: "utf8",
+  });
+  console.log(sortie.trim());
+  expect(sortie).toContain("Aperçus de zones recalculés : 16");
+
+  // Sans la clé, le robot est refusé.
+  expect((await alice.request.get("/api/robot/graffs")).status()).toBe(403);
+
+  const liste = await (await alice.request.get("/api/apercus")).json();
+  expect(liste.zones).toHaveLength(16);
+  expect(liste.zones.some((z: { graffs: string[] }) => z.graffs.includes(id))).toBe(true);
+  const image = await alice.request.get(`/api/apercus/graffs/${id}`);
+  expect(image.headers()["content-type"]).toBe("image/jpeg");
+  writeFileSync("test-results/partage-graff.jpg", await image.body());
+  const zone = await alice.request.get(`/api/apercus/zones/z22`);
+  expect(zone.headers()["content-type"]).toBe("image/jpeg");
+  writeFileSync("test-results/apercu-zone.jpg", await zone.body());
+
+  // La page /g/{id} porte l'aperçu pour les réseaux sociaux, même sans session.
+  const html = await (await (await browser.newContext()).request.get(`/g/${id}`)).text();
+  expect(html).toContain('property="og:title" content="Graff de Alice sur GraffWall"');
+  expect(html).toContain(`/api/apercus/graffs/${id}`);
+
+  // Bob arrive par le lien : la caméra va sur le graff et la fiche l'invite à le soutenir.
+  const bob = await entrer(browser, "Bob");
+  await bob.goto(`/g/${id}`);
+  await bob.waitForFunction(() => (window as any).graffwall?.serveur?.connecte);
+  await expect(bob.locator("#carte-texte")).toContainText("Graff de Alice");
+  await expect(bob.locator("#carte-texte")).toContainText("Soutiens ce graff");
+  const telechargement = bob.waitForEvent("download");
+  await bob.click("#image-story");
+  const fichier = await telechargement;
+  expect(fichier.suggestedFilename()).toMatch(/graffwall-.*-story\.png/);
+  await fichier.saveAs("test-results/image-story.png");
+
+  // Vue de loin : les aperçus des zones remplacent les graffs dessinés un par un.
+  await bob.evaluate(() => {
+    const g = (window as any).graffwall;
+    g.cam.centrerSur(4096, 4096, 0.01);
+    g.rafraichir();
+  });
+  await bob.waitForTimeout(1500);
+  await bob.screenshot({ path: "test-results/en-ligne-loin.png" });
   for (const p of [alice, bob]) expect((p as unknown as { erreurs: string[] }).erreurs).toEqual([]);
 });

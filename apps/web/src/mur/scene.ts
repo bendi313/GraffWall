@@ -28,12 +28,25 @@ interface GraffAffiche {
   dernierUsage: number;
   /** Rectangle des cases du graff, en pixels du mur. */
   boite: { x0: number; y0: number; x1: number; y1: number };
+  /** Déjà dessiné dans l'aperçu de chaque zone qu'il touche : inutile de le dessiner de loin. */
+  couvert: boolean;
+}
+
+/** Aperçu d'une zone calculé par le robot de rendu (GitHub Actions), pour la vue de loin. */
+export interface ApercuZone {
+  zone: string;
+  majLe: number;
+  /** Graffs déjà dessinés dans cet aperçu. */
+  graffs: string[];
 }
 
 export class Scene {
   readonly app = new Application();
   private readonly monde = new Container();
   private readonly coucheGraffs = new Container();
+  private readonly coucheApercus = new Container();
+  private apercus = new Map<string, { majLe: number; graffs: Set<string>; sprite: Sprite }>();
+  private loin = true;
   private readonly etiquettes = new Container();
   private readonly cadre = new Graphics();
   private readonly affiches = new Map<string, GraffAffiche>();
@@ -88,7 +101,7 @@ export class Scene {
     for (const z of this.mur.zones) bords.rect(z.x, z.y, this.mur.tailleZone, this.mur.tailleZone);
     bords.stroke({ width: 6, color: 0x000000, alpha: 0.35 });
 
-    this.monde.addChild(coucheSurfaces, this.coucheGraffs, bords, this.cadre, this.etiquettes);
+    this.monde.addChild(coucheSurfaces, this.coucheApercus, this.coucheGraffs, bords, this.cadre, this.etiquettes);
 
     this.worker.postMessage({ type: "init", mur: this.mur });
     this.worker.onmessage = (e: MessageEvent<ReponseRendu>) => this.recevoir(e.data);
@@ -99,6 +112,9 @@ export class Scene {
     this.monde.position.set(-cam.x * cam.zoom, -cam.y * cam.zoom);
     const loin = cam.zoom < 0.3;
     this.etiquettes.visible = loin;
+    this.loin = cam.zoom < ZOOM_PRES;
+    this.coucheApercus.visible = this.loin;
+    for (const a of this.affiches.values()) a.sprite.visible = Boolean(a.pres || a.loin) && !(this.loin && a.couvert && !a.pres);
     for (const t of this.etiquettes.children) t.scale.set(1 / cam.zoom);
     this.dessinerCadre(cam);
     this.planifierImages(cam);
@@ -111,7 +127,8 @@ export class Scene {
       vus.add(g.id);
       let a = this.affiches.get(g.id);
       if (!a) {
-        a = { graff: g, sprite: new Sprite(), demande: new Set(), dernierUsage: 0, boite: this.boite(g) };
+        a = { graff: g, sprite: new Sprite(), demande: new Set(), dernierUsage: 0, boite: this.boite(g), couvert: false };
+        a.couvert = this.estCouvert(a);
         a.sprite.visible = false;
         this.affiches.set(g.id, a);
         this.coucheGraffs.addChild(a.sprite);
@@ -158,7 +175,7 @@ export class Scene {
       const visible = b.x1 > v.x - marge && b.x0 < v.x + v.largeur + marge && b.y1 > v.y - marge && b.y0 < v.y + v.hauteur + marge;
       if (visible) a.dernierUsage = maintenant;
       if (pres && visible && !a.pres && !a.demande.has(LOD_PRES)) demandes.push(this.demande(a, LOD_PRES));
-      if (!a.loin && !a.demande.has(LOD_LOIN)) demandes.push(this.demande(a, LOD_LOIN));
+      if (!a.loin && !a.demande.has(LOD_LOIN) && !a.couvert) demandes.push(this.demande(a, LOD_LOIN));
     }
     // Les images nettes d'abord, puis celles de loin.
     demandes.sort((a, b) => b.lod - a.lod);
@@ -213,7 +230,40 @@ export class Scene {
       a.loin = tex;
     }
     this.poser(a, a.pres ?? a.loin!);
-    a.sprite.visible = true;
+    a.sprite.visible = !(this.loin && a.couvert && !a.pres);
+  }
+
+  /** Zones (identifiants) touchées par un graff. */
+  private zonesDe(a: GraffAffiche): string[] {
+    const T = this.mur.tailleZone;
+    return this.mur.zones.filter((z) => a.boite.x0 < z.x + T && a.boite.x1 > z.x && a.boite.y0 < z.y + T && a.boite.y1 > z.y).map((z) => z.id);
+  }
+
+  private estCouvert(a: GraffAffiche): boolean {
+    const zones = this.zonesDe(a);
+    return zones.length > 0 && zones.every((z) => this.apercus.get(z)?.graffs.has(a.graff.id));
+  }
+
+  /** Reçoit la liste des aperçus de zones disponibles et charge ceux qui ont changé. */
+  async definirApercus(liste: ApercuZone[], url: (zone: string, majLe: number) => string, cam: Camera): Promise<void> {
+    for (const ap of liste) {
+      const z = this.mur.zones.find((x) => x.id === ap.zone);
+      const actuel = this.apercus.get(ap.zone);
+      if (!z || actuel?.majLe === ap.majLe) continue;
+      try {
+        const bitmap = await createImageBitmap(await (await fetch(url(ap.zone, ap.majLe))).blob());
+        const sprite = new Sprite(new Texture({ source: new ImageSource({ resource: bitmap }) }));
+        sprite.position.set(z.x, z.y);
+        sprite.width = sprite.height = this.mur.tailleZone;
+        if (actuel) actuel.sprite.destroy({ texture: true, textureSource: true });
+        this.coucheApercus.addChild(sprite);
+        this.apercus.set(ap.zone, { majLe: ap.majLe, graffs: new Set(ap.graffs), sprite });
+      } catch {
+        // aperçu indisponible : les graffs de la zone restent dessinés un par un
+      }
+    }
+    for (const a of this.affiches.values()) a.couvert = this.estCouvert(a);
+    this.appliquerCamera(cam);
   }
 
   /** Libère les images nettes les moins récemment vues au-delà de NETTES_MAX. */

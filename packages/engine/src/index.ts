@@ -6,3 +6,4 @@ export * from "./couleurs.js";
 export * from "./pochoirs.js";
 export * from "./spray.js";
 export * from "./surfaces.js";
+export * from "./composition.js";

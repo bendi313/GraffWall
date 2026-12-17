@@ -1,0 +1,28 @@
+# Aperçus du mur (vue de loin) et images de partage des graffs, toutes les 30 minutes.
+# Gratuit pour un dépôt public. Secrets du dépôt : GRAFFWALL_URL et GRAFFWALL_CLE_ROBOT.
+name: Aperçus du mur
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: apercus
+  cancel-in-progress: false
+
+jobs:
+  rendre:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run apercus
+        env:
+          GRAFFWALL_URL: ${{ secrets.GRAFFWALL_URL }}
+          GRAFFWALL_CLE_ROBOT: ${{ secrets.GRAFFWALL_CLE_ROBOT }}
